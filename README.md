@@ -127,4 +127,5 @@ All 14 required tables are defined in `database/schema.sql`:
 - Enable **Install unknown apps** for your file manager on Android, transfer `app-debug.apk` to the phone, and tap to install.
 - To build a signed release APK, generate a keystore with `keytool`, create `android/keystore.properties` (excluded by `.gitignore`), and run `gradle assembleRelease`.
 #   M e d i k i n  
+ #   M e d i k i n  
  
