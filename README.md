@@ -1,131 +1,233 @@
-# MediKin — Offline-First Medication Management & Caregiving Platform
+<div align="center">
 
-**Tagline:** *Your medications, organized. Your loved ones, cared for.*
+<img src="public/assets/img/medikin-logo.svg" alt="MediKin Logo" width="84" height="84" />
 
-> **Additional Documentation:**
-> - [Design Patterns Documentation (Factory Method, Adapter, Observer)](docs/design-patterns.md)
-> - [Grading Rubric Compliance Map](docs/RUBRIC-COMPLIANCE.md)
+# MediKin
+
+**Your medications, organized. Your loved ones, cared for.**
+
+An offline-first medication management and caregiving platform featuring a **PHP 8.2+ MVC Web Application**, **MySQL REST API**, **Privacy-Protected Admin Panel**, and a **Native Android Kotlin APK** with exact offline persistent alarms.
+
+[![PHP](https://img.shields.io/badge/PHP-8.2%2B-777BB4?style=flat-square&logo=php&logoColor=white)](https://www.php.net/)
+[![MySQL](https://img.shields.io/badge/MySQL-8.0%2B-4479A1?style=flat-square&logo=mysql&logoColor=white)](https://www.mysql.com/)
+[![Android](https://img.shields.io/badge/Android-Kotlin%20Native-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/)
+[![Architecture](https://img.shields.io/badge/Architecture-MVC%20%2B%20REST%20API-087F75?style=flat-square)](#architecture)
+[![Offline-First](https://img.shields.io/badge/Offline--First-IndexedDB%20%2B%20SQLite-075C73?style=flat-square)](#offline-first--synchronization)
+
+</div>
 
 ---
 
-## 1. Project Background & Rationale
-Managing daily medications for oneself or for elderly family members is error-prone when relying on paper notes, memory, or fragmented alarms. Caregivers frequently lack a unified log of who administered a dose, when it was given, whether a dose was intentionally skipped or missed, and when refills are running low.
+## Overview
 
-**MediKin** is an offline-first medication management and caregiving platform consisting of:
-1. A **responsive PHP MVC + Vanilla JavaScript web application** (desktop sidebar + mobile bottom-nav matching the mobile design identity).
-2. A **genuine native Android application (Kotlin + SQLite + AlarmManager/NotificationChannel)** compiled into an installable APK.
-3. A **shared PHP 8.2+ REST API + MySQL database** supporting online synchronization and secure authentication.
+**MediKin** helps individuals manage their own daily medication routines and support family members or patients under their care. Both the responsive web application and the native Android application work offline without requiring a manual offline switch, then automatically synchronize with the shared PHP REST API once connectivity returns.
 
-## 2. Statement of the Problem
-- Individuals forget complex daily or multi-time medication schedules.
-- Family caregivers struggle to coordinate medications across multiple patients (e.g., self + elderly parent).
-- Caregivers have no centralized, auditable record of administered (`Given`) vs. self-taken (`Taken`), `Skipped`, and `Missed` doses.
-- Refills are often overlooked until supplies run out.
-- Internet connectivity is not always available when doses are taken or administered.
+> **Disclaimer:** MediKin is a medication organization and caregiving tool. It does not diagnose medical conditions, prescribe medications, or recommend changing prescribed dosages.
 
-## 3. Project Objectives
-1. Provide multi-patient profile management with isolated medications, schedules, history, and inventory.
-2. Support four explicit activity statuses (`Taken`, `Given`, `Skipped`, `Missed`) with audit-tracked corrections.
-3. Operate offline-first on both Web (IndexedDB + Service Worker) and Native Android (SQLite + local notifications), syncing safely with idempotency keys when online.
-4. Implement clean MVC architecture and **three syllabus design patterns**: Factory Method, Adapter, and Observer.
-5. Enforce API security (PDO prepared statements, password hashing, resource ownership validation, CSRF, XSS protection, rate limiting, revocable API tokens).
+---
 
-## 4. Scope and Limitations
-- **Scope:** Medication organization, scheduling, local reminders, caregiver tracking, inventory monitoring, adherence estimates, CSV/printable reports, and JSON backup/restore.
-- **Medical Disclaimer:** MediKin is strictly an organization and caregiving tool. It **does not** diagnose medical conditions, prescribe medications, recommend dosage changes, or advise doubling missed doses.
-- **Browser Notification Limitation:** Web notifications require user permission and cannot be guaranteed when the browser process is completely closed; native Android local notifications should be used for background alarms.
-- **Offline Sync Limitation:** Two offline devices cannot share live updates until each device reconnects to the PHP REST API and synchronizes its queue.
+## Key Features
 
-## 5. System Architecture & MVC Structure
+### Medication & Caregiving Platform
+- **Care Modes (`myself`, `someone`, `both`):** Users tracking only themselves get a streamlined personal workspace with caregiver/multi-patient clutter hidden at both the UI and route levels.
+- **Multiple Patient Profiles:** Independent medication lists, schedules, calendars, history, and inventory per profile.
+- **Guided 4-Step Medication Setup:** Medication details, flexible schedule builder (daily, multiple times, weekdays, interval hours, specific dates, or PRN/as-needed), reminder mode, and inventory preview.
+- **Four Activity Statuses:** Explicit recording for `Taken`, `Given`, `Skipped`, and `Missed` (PRN medications are never auto-marked missed).
+- **Per-Medication Reminder Modes:**
+  - **Normal Reminder:** Standard notification chime when a dose is due.
+  - **Persistent Alarm:** Continuous looping alarm audio with **Stop** and configurable **Snooze** controls (stopping an alarm never auto-marks a dose as taken).
+- **Medication Inventory & Refill Monitoring:** Automatic stock deduction on `Taken` / `Given` (no deduction on `Skipped` / `Missed`) with low-stock alerts.
+- **Calendar, History & Adherence Analytics:** Monthly/daily schedule views, filterable activity logs, and adherence reports.
+- **Light & Dark Theme + Responsive Design:** Polished public landing page and web workspace supporting desktop, tablet, mobile Chrome (`☰` slide-over drawer), and ultra-compact `320px` screens.
+
+### Native Android Application (Kotlin)
+- Genuine native Android app (not a WebView or PWA wrapper) built with Kotlin, AndroidX, and local SQLite.
+- **Exact Offline Alarms:** Uses `AlarmManager.setAlarmClock()`, `USE_EXACT_ALARM`, `PARTIAL_WAKE_LOCK`, `ForegroundService` (`USAGE_ALARM`), and `BOOT_COMPLETED` / timezone-change restoration anchored to Philippine Standard Time (`Asia/Manila`, UTC+8).
+- **Digital Time Picker:** One-tap `HH:MM` steppers, `AM/PM` toggle, quick presets, and native clock picker with 12-hour formatting throughout.
+- **Android 15 Edge-to-Edge Safe Areas:** Dedicated `InsetsHelper` ensures bottom actions and forms never overlap system navigation bars or display cutouts.
+
+### Privacy-Protected Administrator Panel
+- Dedicated `/admin` console strictly enforced server-side (`role = 'admin'`).
+- **Privacy by Design:** Administrators manage accounts, roles, aggregate platform metrics, system settings, announcements, encrypted backups, and automatic `system_logs` — **never** private medication names, dosages, schedules, health notes, or password hashes.
+- **Announcements & Maintenance Notices:** Published announcements and maintenance banners automatically appear to Web and Android users via `GET /api/v1/announcements/active`.
+
+---
+
+## Architecture
+
+MediKin follows a strict **Model-View-Controller (MVC)** architecture backed by a shared **PHP REST API**:
+
+```text
++-----------------------------------+     +-----------------------------------+
+|      Responsive Web App           |     |     Native Android App (Kotlin)   |
+|  HTML5 / CSS3 / Vanilla JS        |     |  SQLite + AlarmManager.setAlarmClock
+|  IndexedDB + Service Worker       |     |  ForegroundService + BootReceiver |
++-----------------+-----------------+     +-----------------+-----------------+
+                  |                                         |
+                  |  PHP Session + CSRF                     |  Bearer Token
+                  +-------------------+---------------------+
+                                      |
+                                      v
+                 +-----------------------------------------+
+                 |       PHP 8.2+ REST API (/api/v1)       |
+                 |  Router -> Controllers -> 3 Patterns    |
+                 |  -> Models (PDO Prepared Statements)    |
+                 +--------------------+--------------------+
+                                      |
+                                      v
+                 +-----------------------------------------+
+                 |          MySQL Database (20 Tables)     |
+                 +-----------------------------------------+
+```
+
+---
+
+## Implemented Design Patterns
+
+MediKin implements **three** core GoF design patterns directly in production code (documented with UML class diagrams in [docs/design-patterns.md](docs/design-patterns.md)):
+
+| # | Pattern | Category | MediKin Application | Source Files |
+|---|---|---|---|---|
+| 1 | **Factory Method** | Creational | Instantiates the right platform notification object (`WebNotification` vs `AndroidNotification`) based on platform without coupling controllers to concrete classes. | `app/Patterns/FactoryMethod/NotificationFactory.php`, `NotificationInterface.php`, `WebNotification.php`, `AndroidNotification.php` |
+| 2 | **Adapter** | Structural | Bridges incompatible Browser Notification API and Android Local Alarm API behind one unified `NotificationAdapterInterface::scheduleReminder()` contract. | `app/Patterns/Adapter/NotificationAdapterInterface.php`, `WebNotificationAdapter.php`, `AndroidNotificationAdapter.php` |
+| 3 | **Observer** | Behavioral | Broadcasts `ActivityEvent` inside a database transaction whenever a dose is recorded, notifying 4 decoupled observers (`InventoryObserver`, `DashboardObserver`, `ActivityHistoryObserver`, `AuditObserver`). | `app/Patterns/Observer/MedicationActivitySubject.php`, `ActivityEvent.php`, `ActivityObserverInterface.php`, `*Observer.php` |
+
+---
+
+## Offline-First & Synchronization
+
+| Capability | Web Application | Android Application |
+|---|---|---|
+| Local Persistence | IndexedDB (`medikin_offline_db`) + Service Worker (`sw.js`) | Account-scoped SQLite (`MediKinDatabaseHelper.kt`) |
+| Offline Queue | UUID `operation_id` in `sync_queue` | UUID `operation_id` in `sync_queue` |
+| Automatic Sync | Reconnect, tab focus, and app boot (`api.js`) | App launch, resume, and instant post-save push (`ApiClient.kt`) |
+| Two-Way & Idempotent | `POST /api/v1/sync` deduplicates via `synchronization_logs` | Pushes local ops and pulls Web-created records via `pullServerData()` |
+
+---
+
+## Project Structure
+
 ```text
 MediKin/
-├── README.md         # Main project & GitHub documentation
 ├── app/
-│   ├── Core/         # Database (PDO), Session, Cookie, Router, Response, Validator, RateLimiter, Helpers
-│   ├── Patterns/     # FactoryMethod/, Adapter/, Observer/
-│   ├── Models/       # User, Patient, Medication, MedicationSchedule, MedicationOccurrence,
-│   │                 # MedicationActivity, Caregiver, Inventory, InventoryTransaction, Notification, UserSettings
-│   ├── Controllers/  # Auth, Patient, Medication, Schedule, Activity, Calendar, History, Caregiver, Inventory, Report, Settings
-│   └── Views/        # layouts/, partials/, auth/, dashboard/, patients/, medications/, schedules/, calendar/, history/, caregivers/, inventory/, reports/, settings/
-├── config/           # config.php, .env.example
-├── database/         # schema.sql (14 core tables + api_tokens + rate_limits), seed.sql
-├── public/           # Web root: index.php, api/index.php, .htaccess, sw.js, manifest.json, assets/
-├── android/          # Native Android Kotlin/Gradle project (SQLite, AlarmManager, ApiClient)
-└── docs/             # design-patterns.md, RUBRIC-COMPLIANCE.md
+│   ├── Controllers/         # 11 MVC + REST API controllers + AdminController
+│   ├── Core/                # Database (PDO), Router, Session, Cookie, SystemLogger, Validator
+│   ├── Models/              # 11 core models + Admin/SystemLog/Announcement/Backup models
+│   ├── Patterns/
+│   │   ├── FactoryMethod/   # Creational: NotificationFactory & platform notifications
+│   │   ├── Adapter/         # Structural: Web & Android notification adapters
+│   │   └── Observer/        # Behavioral: MedicationActivitySubject & 4 observers
+│   ├── Views/               # Landing, Auth, Dashboard, App modules, and Admin views
+│   └── bootstrap.php        # PSR-4 autoloader + Asia/Manila timezone bootstrap
+├── config/
+│   ├── .env.example         # Environment configuration template
+│   └── config.php           # Application, DB, and security configuration
+├── database/
+│   ├── schema.sql           # Core 16-table MySQL schema
+│   ├── seed.sql             # Optional sample data
+│   └── migrations/          # Admin panel, audit logs, alarms & username migrations
+├── public/
+│   ├── api/index.php        # REST API front controller (/api/v1/*)
+│   ├── assets/              # CSS (medikin.css, landing.css), JS (db, api, notifications, app, admin)
+│   ├── index.php            # Web MVC front controller
+│   ├── manifest.json        # Web app manifest
+│   └── sw.js                # Service Worker for offline shell caching
+├── android/                 # Native Kotlin Android Gradle project
+├── docs/
+│   ├── design-patterns.md   # Detailed GoF pattern documentation & UML diagrams
+│   └── RUBRIC-COMPLIANCE.md # Academic feature & security compliance matrix
+├── scripts/
+│   └── create-admin.php     # CLI script to securely provision an administrator account
+└── storage/backups/         # Protected server-side backup storage (non-public)
 ```
 
-## 6. Database ER Diagram & Data Dictionary
-```mermaid
-erDiagram
-    users ||--o{ patients : owns
-    users ||--o{ api_tokens : issues
-    users ||--|| user_settings : configures
-    users ||--o{ caregivers : manages
-    patients ||--o{ medications : has
-    patients ||--o{ patient_caregivers : assigned_to
-    caregivers ||--o{ patient_caregivers : cares_for
-    medications ||--o{ medication_schedules : scheduled_by
-    medications ||--o| medication_inventory : tracked_in
-    medication_schedules ||--o{ medication_occurrences : generates
-    medication_occurrences ||--o| medication_activities : logged_as
-    medication_activities ||--o{ medication_activity_corrections : audited_by
-    medication_inventory ||--o{ inventory_transactions : records
-    users ||--o{ notifications : receives
-    users ||--o{ synchronization_logs : audits
+---
+
+## REST API Overview
+
+| Group | Endpoints | Auth |
+|---|---|---|
+| **Health & Notices** | `GET /api/v1/health`, `GET /api/v1/announcements/active` | Public |
+| **Auth** | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | Public / Session or Bearer |
+| **Core Care** | `/api/v1/patients`, `/api/v1/medications`, `/api/v1/schedules`, `/api/v1/activities`, `/api/v1/calendar`, `/api/v1/history`, `/api/v1/caregivers`, `/api/v1/inventory`, `/api/v1/dashboard`, `/api/v1/reports` | Session or Bearer |
+| **Settings & Sync** | `GET/PUT /api/v1/settings`, `POST /api/v1/notifications/test`, `GET /api/v1/backup`, `POST /api/v1/restore`, `POST /api/v1/sync` | Session or Bearer |
+| **Admin Panel** | `/api/v1/admin/dashboard`, `/users`, `/logs`, `/logs/export`, `/system-status`, `/settings`, `/announcements`, `/backups` | Strictly `role = 'admin'` |
+
+---
+
+## Getting Started (Local Development)
+
+### Prerequisites
+- PHP **8.2+** with `pdo_mysql`, `json`, `mbstring`, `openssl`
+- MySQL **8.0+** (or MariaDB 10.4+)
+- JDK **17+** & Android SDK **35** (for building the Android APK)
+
+### 1. Configure Environment
+```bash
+cp config/.env.example config/.env
+```
+Update `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS`, and `APP_URL` in `config/.env`.
+
+### 2. Import Database & Migrations
+```bash
+mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS medikin_db CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+mysql -u root -p medikin_db < database/schema.sql
+mysql -u root -p medikin_db < database/migrations/002_admin_panel.sql
+mysql -u root -p medikin_db < database/migrations/003_alarms_and_username.sql
 ```
 
-All 14 required tables are defined in `database/schema.sql`:
-1. `users` — Account credentials (`password_hash`) and tracking mode.
-2. `patients` — Multiple patient profiles per user (`is_archived` soft archive).
-3. `medications` — Drug details, prescribed dosage/unit, route, status.
-4. `medication_schedules` — Repeat patterns (`once_daily`, `multiple_daily`, `weekdays`, `custom_times`, `interval_hours`, `specific_dates`, `prn`), JSON times, grace period.
-5. `medication_occurrences` — Individual generated dose slots with `UNIQUE (schedule_id, scheduled_at)` preventing duplicates.
-6. `medication_activities` — Recorded `taken`, `given`, `skipped`, `missed` entries with `operation_id` idempotency key.
-7. `medication_activity_corrections` — Immutable correction audit trail.
-8. `caregivers` — Caregiver directory.
-9. `patient_caregivers` — Many-to-many patient–caregiver assignment.
-10. `medication_inventory` — Available quantity, unit, low-stock threshold, refill metadata.
-11. `inventory_transactions` — Every initial count, refill, dose deduction, and correction adjustment.
-12. `notifications` — Platform-adapted (`web` / `android`) scheduled and sent notifications.
-13. `user_settings` — User preferences and refreshed `dashboard_cache`.
-14. `synchronization_logs` — Offline sync idempotency log and `AuditObserver` trail.
+### 3. Provision an Administrator Account (Optional)
+```bash
+php scripts/create-admin.php
+```
 
-## 7. REST API Reference (`/api/v1`)
-| Method | Endpoint | Auth | Purpose |
-|--------|----------|------|---------|
-| POST | `/api/v1/auth/register` | Public | Register account (Session for web, Bearer token for Android) |
-| POST | `/api/v1/auth/login` | Public | Sign in (regenerates PHP session ID or issues revocable token) |
-| POST | `/api/v1/auth/logout` | Public | Destroy PHP session and/or revoke Bearer token |
-| GET | `/api/v1/auth/me` | Required | Current authenticated user & CSRF token |
-| GET/POST | `/api/v1/patients` | Required | List / create patient profiles |
-| GET/PUT/DELETE | `/api/v1/patients/{id}` | Required | View / update / archive or delete patient |
-| GET/POST | `/api/v1/medications` | Required | Search/filter / create medications |
-| GET/PUT/DELETE | `/api/v1/medications/{id}` | Required | View / update / delete medication |
-| GET/POST/PUT/DELETE | `/api/v1/schedules[/{id}]` | Required | Manage schedules & generate occurrences + reminders |
-| GET/POST/PUT | `/api/v1/activities[/{id}]` | Required | List / record / correct medication activities (triggers Observer) |
-| GET | `/api/v1/calendar` | Required | Day, week, or month occurrences + dot state summary |
-| GET | `/api/v1/history` | Required | Filterable, searchable medication history |
-| GET | `/api/v1/dashboard` | Required | Real-time KPI summary, today's doses, alerts, recent activity |
-| GET/POST/PUT/DELETE | `/api/v1/caregivers[/{id}]` | Required | Manage caregivers and patient assignments |
-| GET/POST/PUT | `/api/v1/inventory[/{id}]` | Required | Monitor stock, refill, and view transactions |
-| GET | `/api/v1/reports` | Required | Daily/weekly/monthly adherence stats (`?format=csv` for CSV export) |
-| GET/PUT | `/api/v1/settings` | Required | Update settings and PHP preference cookies |
-| POST | `/api/v1/notifications/test` | Required | Dispatch test reminder via Factory Method + Adapter |
-| GET/POST | `/api/v1/backup` / `/api/v1/restore` | Required | Export / restore portable JSON backup |
-| POST | `/api/v1/sync` | Required | Idempotent batch sync for offline IndexedDB / SQLite queues |
+### 4. Run the Web App Locally
+```bash
+php -S 127.0.0.1:8000 -t public public/index.php
+```
+Open `http://127.0.0.1:8000` in your browser.
 
-## 8. Installation & Setup Guide
-### Local XAMPP (PHP 8.2+ & MySQL)
-1. Copy the `MediKin` folder into `C:\xampp\htdocs\MediKin`.
-2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. Open `http://localhost/phpmyadmin`, create or import `database/schema.sql`, then optionally import `database/seed.sql`.
-4. Copy `config/.env.example` to `config/.env` and verify `DB_HOST=127.0.0.1`, `DB_NAME=medikin_db`, `DB_USER=root`, `DB_PASS=`.
-5. Open `http://localhost/MediKin/public` in your browser, register a new account (or sign in), and begin using MediKin.
+---
 
-### Native Android APK
-- Debug APK path: `android/app/build/outputs/apk/debug/app-debug.apk`.
-- Enable **Install unknown apps** for your file manager on Android, transfer `app-debug.apk` to the phone, and tap to install.
-- To build a signed release APK, generate a keystore with `keytool`, create `android/keystore.properties` (excluded by `.gitignore`), and run `gradle assembleRelease`.
-#   M e d i k i n  
- #   M e d i k i n  
- 
+## Building the Native Android APK
+
+### Debug APK (Testing & Demo)
+```bash
+cd android
+./gradlew assembleDebug
+```
+Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
+
+### Signed Release APK
+1. Generate a signing keystore:
+   ```bash
+   keytool -genkeypair -v -keystore medikin-release.jks -keyalg RSA -keysize 2048 -validity 10000 -alias medikin
+   ```
+2. Configure `signingConfigs.release` in `android/app/build.gradle.kts` (using environment variables or `local.properties` — never commit keystore credentials).
+3. Build the release APK:
+   ```bash
+   ./gradlew assembleRelease
+   ```
+
+---
+
+## Security & Privacy Highlights
+
+- **Password Security:** `password_hash()` (Bcrypt/Argon2) and `password_verify()` — plaintext passwords are never stored or logged.
+- **SQL Injection Defense:** 100% PDO prepared statements with `PDO::ATTR_EMULATE_PREPARES => false`.
+- **Web Session & CSRF Protection:** HttpOnly, SameSite cookies, session ID regeneration on login, CSRF token verification on state-changing requests, and `Cache-Control: no-store` on private pages.
+- **Mobile API Auth:** Hashed Bearer tokens in `api_tokens` with offline-safe deferred revocation on sign-out.
+- **Rate Limiting & Audit Trail:** Login rate limiting + centralized server-side `SystemLogger` capturing authentication, administrative, and security events without exposing personal health details.
+
+---
+
+## Documentation
+
+- [Design Patterns & UML Class Diagrams](docs/design-patterns.md)
+- [Academic Rubric Compliance Matrix](docs/RUBRIC-COMPLIANCE.md)
+
+---
+
+<div align="center">
+  Built with care for dependable daily medication routines.
+</div>
