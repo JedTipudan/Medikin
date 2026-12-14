@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MediKin" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="colorPrimary">@color/mk_teal</item>
+        <item name="colorPrimaryDark">@color/mk_bg</item>
+        <item name="colorAccent">@color/mk_teal</item>
+        <item name="android:windowBackground">@color/mk_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

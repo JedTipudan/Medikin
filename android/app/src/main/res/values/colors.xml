@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="mk_teal">#087F75</color>
+    <color name="mk_teal_dark">#075C73</color>
+    <color name="mk_teal_soft">#E4F5F0</color>
+    <color name="mk_bg">#F7FAF9</color>
+    <color name="mk_surface">#FFFFFF</color>
+    <color name="mk_input">#EEF3F2</color>
+    <color name="mk_callout">#EAF0F0</color>
+    <color name="mk_border">#E0EAE7</color>
+    <color name="mk_text">#142D35</color>
+    <color name="mk_text_secondary">#60777C</color>
+    <color name="mk_green">#15803D</color>
+    <color name="mk_green_soft">#DCFCE7</color>
+    <color name="mk_blue">#2563EB</color>
+    <color name="mk_blue_soft">#DBEAFE</color>
+    <color name="mk_purple">#6D28D9</color>
+    <color name="mk_purple_soft">#EDE9FE</color>
+    <color name="mk_amber">#B45309</color>
+    <color name="mk_red">#DC2626</color>
+</resources>

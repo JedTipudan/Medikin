@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="220dp" android:height="150dp" android:viewportWidth="220" android:viewportHeight="150">
+    <!-- Soft healthcare mint halo -->
+    <path android:fillColor="#E4F5F0" android:pathData="M24,20h172a24,24 0 0,1 24,24v62a24,24 0 0,1 -24,24H24a24,24 0 0,1 -24,-24V44a24,24 0 0,1 24,-24z" />
+    <!-- Central schedule card -->
+    <path android:fillColor="#FFFFFF" android:pathData="M56,34h108a12,12 0 0,1 12,12v58a12,12 0 0,1 -12,12H56a12,12 0 0,1 -12,-12V46a12,12 0 0,1 12,-12z" />
+    <!-- Teal pill icon inside card -->
+    <path android:fillColor="#087F75" android:pathData="M70,56h18a8,8 0 0,1 0,16H70a8,8 0 0,1 0,-16z" />
+    <path android:fillColor="#075C73" android:pathData="M79,56h9a8,8 0 0,1 0,16h-9z" />
+    <!-- Progress lines -->
+    <path android:fillColor="#D4E8E3" android:pathData="M104,58h52a3,3 0 0,1 0,6h-52a3,3 0 0,1 0,-6z" />
+    <path android:fillColor="#E4F5F0" android:pathData="M104,69h36a3,3 0 0,1 0,6h-36a3,3 0 0,1 0,-6z" />
+    <!-- Completed check row -->
+    <path android:fillColor="#087F75" android:pathData="M74,90a9,9 0 1,0 0,18a9,9 0 0,0 0,-18z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M70,99l3,3l5,-6" />
+    <path android:fillColor="#D4E8E3" android:pathData="M94,95h60a3,3 0 0,1 0,6H94a3,3 0 0,1 0,-6z" />
+    <!-- Floating reminder bell badge -->
+    <path android:fillColor="#087F75" android:pathData="M174,24a18,18 0 1,0 0,36a18,18 0 0,0 0,-36z" />
+    <path android:fillColor="#00000000" android:strokeColor="#FFFFFF" android:strokeWidth="2.2" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M180,41a6,6 0 0,0 -12,0c0,4 -2,6 -2,6h16s-2,-2 -2,-6M176,50a2,2 0 0,1 -4,0" />
+    <!-- Floating care heart badge -->
+    <path android:fillColor="#FFFFFF" android:pathData="M42,88a18,18 0 1,0 0,36a18,18 0 0,0 0,-36z" />
+    <path android:fillColor="#087F75" android:pathData="M42,113l-7,-6.5c-2.5,-2.3 -2.5,-6 0,-8.2c2.2,-2 5.4,-1.5 7,1.2c1.6,-2.7 4.8,-3.2 7,-1.2c2.5,2.2 2.5,5.9 0,8.2z" />
+</vector>

@@ -1,0 +1,16 @@
+{
+  "name": "MediKin — Medication Management & Caregiving",
+  "short_name": "MediKin",
+  "description": "Your medications, organized. Your loved ones, cared for.",
+  "start_url": "./dashboard",
+  "display": "standalone",
+  "background_color": "#F4F7F8",
+  "theme_color": "#0F766E",
+  "icons": [
+    {
+      "src": "./assets/img/medikin-logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
