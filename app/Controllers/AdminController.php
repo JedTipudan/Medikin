@@ -261,6 +261,43 @@ final class AdminController
         );
     }
 
+    public function userDestroy(array $req): void
+    {
+        $adminId  = (int)$req['user']['id'];
+        $targetId = (int)($req['params']['id'] ?? 0);
+
+        if ($targetId <= 0) {
+            Response::error('Invalid user ID.', 422);
+        }
+        if ($targetId === $adminId) {
+            Response::error('Administrators cannot delete their own active account.', 422);
+        }
+
+        $check = $this->pdo->prepare('SELECT id, role FROM users WHERE id = :id LIMIT 1');
+        $check->execute([':id' => $targetId]);
+        $target = $check->fetch(PDO::FETCH_ASSOC);
+        if (!$target) {
+            Response::error('User account not found.', 404);
+        }
+
+        $del = $this->pdo->prepare('DELETE FROM users WHERE id = :id LIMIT 1');
+        $del->execute([':id' => $targetId]);
+
+        SystemLogger::log(
+            'user_deleted',
+            'admin',
+            "Admin deleted user account #{$targetId}",
+            'warning',
+            $adminId,
+            'admin',
+            'user',
+            $targetId,
+            ['deleted_role' => (string)($target['role'] ?? 'user')]
+        );
+
+        Response::success(['deleted_user_id' => $targetId], 'User account deleted successfully.');
+    }
+
     public function logsIndex(array $req): void
     {
         $page    = max(1, (int)($req['query']['page'] ?? 1));

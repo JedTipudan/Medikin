@@ -130,6 +130,7 @@ $router->get('/api/v1/admin/users/{id}',                 static fn(array $r) => 
 $router->put('/api/v1/admin/users/{id}/status',          static fn(array $r) => (new AdminController())->userUpdateStatus($r),     true, 'admin');
 $router->put('/api/v1/admin/users/{id}/role',            static fn(array $r) => (new AdminController())->userUpdateRole($r),       true, 'admin');
 $router->post('/api/v1/admin/users/{id}/recovery',       static fn(array $r) => (new AdminController())->userInitiateRecovery($r), true, 'admin');
+$router->delete('/api/v1/admin/users/{id}',              static fn(array $r) => (new AdminController())->userDestroy($r),          true, 'admin');
 $router->get('/api/v1/admin/logs',                       static fn(array $r) => (new AdminController())->logsIndex($r),            true, 'admin');
 $router->get('/api/v1/admin/logs/statistics',            static fn(array $r) => (new AdminController())->logsStatistics($r),       true, 'admin');
 $router->get('/api/v1/admin/logs/export',                static fn(array $r) => (new AdminController())->logsExport($r),           true, 'admin');

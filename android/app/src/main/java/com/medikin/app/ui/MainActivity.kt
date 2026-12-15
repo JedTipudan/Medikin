@@ -4,6 +4,7 @@ import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -22,6 +23,7 @@ import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -63,6 +65,44 @@ class MainActivity : AppCompatActivity() {
     private var medSearchQuery = ""
     private var medModeFilter = "all" // all | normal | persistent_alarm
     private var latestAnnouncements: ApiClient.AnnouncementsPayload? = null
+
+    private val ringtonePickerLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == RESULT_OK) {
+            @Suppress("DEPRECATION")
+            val pickedUri: Uri? = result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            if (pickedUri != null) {
+                val ringtone = RingtoneManager.getRingtone(this, pickedUri)
+                val title = ringtone?.getTitle(this)?.takeIf { it.isNotBlank() } ?: "Custom Alarm Sound"
+                api.alarmSoundUri = pickedUri.toString()
+                api.alarmSoundTitle = title
+                Toast.makeText(this, "Alarm sound set to: $title", Toast.LENGTH_SHORT).show()
+            } else {
+                api.alarmSoundUri = null
+                api.alarmSoundTitle = "Default Alarm Sound"
+                Toast.makeText(this, "Alarm sound reset to Default.", Toast.LENGTH_SHORT).show()
+            }
+            if (activeTab == "more") renderActiveTab()
+        }
+    }
+
+    private fun openAlarmSoundPicker() {
+        val currentUri = api.alarmSoundUri?.let { Uri.parse(it) }
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Your MediKin Alarm Sound")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, currentUri)
+        }
+        try {
+            ringtonePickerLauncher.launch(intent)
+        } catch (_: Exception) {
+            Toast.makeText(this, "No sound picker available on this device.", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
     private fun acctEmail(): String = api.currentAccountEmail ?: "local"
@@ -839,6 +879,7 @@ class MainActivity : AppCompatActivity() {
                     notifier.cancelReminder(med.id.toInt())
                     db.deleteMedication(med.id, acctEmail())
                     renderActiveTab()
+                    triggerAutomaticSync()
                 }
             })
             parent.addView(card)
@@ -954,6 +995,41 @@ class MainActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(10))
             setOnClickListener { openAppNotificationSettings() }
         })
+
+        // Per-User Custom Alarm Sound Picker Row
+        val soundBox = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_filter_btn)
+            setPadding(dp(12), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+            setOnClickListener { openAlarmSoundPicker() }
+        }
+        val soundTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        soundTextCol.addView(TextView(this).apply {
+            text = "MY ALARM SOUND"
+            textSize = 10.5f; setTypeface(null, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(context, R.color.mk_teal))
+        })
+        soundTextCol.addView(TextView(this).apply {
+            text = api.alarmSoundTitle
+            textSize = 14f; setTypeface(null, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(context, R.color.mk_text))
+        })
+        val chooseSoundBtn = TextView(this).apply {
+            text = "Choose"
+            textSize = 12.5f; setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_pill_add)
+            setPadding(dp(14), dp(7), dp(14), dp(7))
+            setOnClickListener { openAlarmSoundPicker() }
+        }
+        soundBox.addView(soundTextCol)
+        soundBox.addView(chooseSoundBtn)
+        alarmCard.addView(soundBox)
 
         val snoozeOptions = listOf(5, 10, 15, 30)
         val snoozeSpinner = Spinner(this).apply {

@@ -25,7 +25,7 @@ import java.util.TimeZone
 class AndroidNotificationAdapter(private val context: Context) {
 
     companion object {
-        const val CHANNEL_ID = "medikin_reminders_channel"
+        const val CHANNEL_ID = "medikin_reminders_channel_v2"
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"
         const val EXTRA_NOTIF_ID = "extra_notif_id"
@@ -65,12 +65,19 @@ class AndroidNotificationAdapter(private val context: Context) {
 
     private fun ensureChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+            val attrs = android.media.AudioAttributes.Builder()
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 "Medication Reminders",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Normal scheduled medication reminders from MediKin"
+                description = "Scheduled medication reminders with sound from MediKin"
+                enableVibration(true)
+                setSound(soundUri, attrs)
             }
             val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             nm.createNotificationChannel(channel)
@@ -85,11 +92,21 @@ class AndroidNotificationAdapter(private val context: Context) {
 
     fun showImmediateReminder(title: String, body: String, notifId: Int = 1001) {
         ensureChannel()
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        val openPi = PendingIntent.getActivity(context, notifId + 40000, openIntent, piFlags)
+        val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_medikin_logo)
             .setContentTitle(title)
             .setContentText(body)
+            .setSound(soundUri)
+            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setContentIntent(openPi)
             .setAutoCancel(true)
             .build()
 

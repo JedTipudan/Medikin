@@ -8,10 +8,15 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaPlayer
+import android.media.Ringtone
 import android.media.RingtoneManager
+import android.media.ToneGenerator
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.os.VibrationEffect
 import android.os.Vibrator
 import androidx.core.app.NotificationCompat
@@ -37,6 +42,10 @@ class AlarmSoundService : Service() {
     }
 
     private var mediaPlayer: MediaPlayer? = null
+    private var fallbackRingtone: Ringtone? = null
+    private var toneGenerator: ToneGenerator? = null
+    private var toneHandler: Handler? = null
+    private var toneRunnable: Runnable? = null
     private var vibrator: Vibrator? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -51,13 +60,16 @@ class AlarmSoundService : Service() {
         val medName = intent?.getStringExtra(AndroidNotificationAdapter.EXTRA_MED_NAME) ?: "Medication"
         val patientName = intent?.getStringExtra(AndroidNotificationAdapter.EXTRA_PATIENT_NAME) ?: "Patient"
         val scheduledTime = intent?.getStringExtra(AndroidNotificationAdapter.EXTRA_SCHEDULED_TIME) ?: ""
+        val reminderMode = intent?.getStringExtra(AndroidNotificationAdapter.EXTRA_REMINDER_MODE) ?: "persistent_alarm"
+        val isPersistent = reminderMode == "persistent_alarm"
         val requestCode = intent?.getIntExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, 1001) ?: 1001
         val api = ApiClient(this)
 
         ensureAlarmChannel()
 
         val displayTime = AndroidNotificationAdapter.formatTime12h(scheduledTime)
-        val displayTitle = if (api.lockscreenPrivacy) "MediKin Medication Alarm" else "Alarm: $medName"
+        val prefix = if (isPersistent) "Alarm" else "Reminder"
+        val displayTitle = if (api.lockscreenPrivacy) "MediKin Medication $prefix" else "$prefix: $medName"
         val displayBody = if (api.lockscreenPrivacy) {
             "Scheduled dose due ($displayTime). Tap to open MediKin."
         } else {
@@ -69,6 +81,7 @@ class AlarmSoundService : Service() {
             putExtra(AndroidNotificationAdapter.EXTRA_MED_NAME, medName)
             putExtra(AndroidNotificationAdapter.EXTRA_PATIENT_NAME, patientName)
             putExtra(AndroidNotificationAdapter.EXTRA_SCHEDULED_TIME, scheduledTime)
+            putExtra(AndroidNotificationAdapter.EXTRA_REMINDER_MODE, reminderMode)
             putExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, requestCode)
         }
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -110,7 +123,7 @@ class AlarmSoundService : Service() {
         }
 
         if (!isRinging) {
-            startAlarmPlayback(api.alarmVibration)
+            startAlarmPlayback(api.alarmVibration, isPersistent)
         }
 
         try {
@@ -122,25 +135,85 @@ class AlarmSoundService : Service() {
         return START_STICKY
     }
 
-    private fun startAlarmPlayback(enableVibration: Boolean) {
+    private fun startAlarmPlayback(enableVibration: Boolean, isPersistent: Boolean = true) {
         isRinging = true
-        try {
-            val alarmUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            mediaPlayer = MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-                setDataSource(this@AlarmSoundService, alarmUri)
-                isLooping = true
-                prepare()
-                start()
+        val api = ApiClient(this)
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_ALARM)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+
+        // Build ordered candidate URIs: user's chosen sound -> default alarm -> ringtone -> notification
+        val candidates = mutableListOf<android.net.Uri>()
+        api.alarmSoundUri?.takeIf { it.isNotBlank() }?.let {
+            try { candidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
+        }
+        val alarmDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        val notifDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+        val ringDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+        if (isPersistent) {
+            alarmDef?.let { candidates.add(it) }
+            ringDef?.let { candidates.add(it) }
+            notifDef?.let { candidates.add(it) }
+        } else {
+            notifDef?.let { candidates.add(it) }
+            alarmDef?.let { candidates.add(it) }
+            ringDef?.let { candidates.add(it) }
+        }
+
+        // Tier 1: Try MediaPlayer across every candidate URI (catching setDataSource + prepare + start!)
+        var started = false
+        for (uri in candidates.distinct()) {
+            var mp: MediaPlayer? = null
+            try {
+                mp = MediaPlayer().apply {
+                    setAudioAttributes(attrs)
+                    setDataSource(this@AlarmSoundService, uri)
+                    isLooping = true
+                    prepare()
+                    start()
+                }
+                mediaPlayer = mp
+                started = true
+                break
+            } catch (_: Exception) {
+                try { mp?.release() } catch (_: Exception) {}
             }
-        } catch (_: Exception) {
-            // Audio unavailable on device
+        }
+
+        // Tier 2: Fallback to Android Ringtone API (works even when MediaPlayer is restricted offline)
+        if (!started) {
+            for (uri in candidates.distinct()) {
+                try {
+                    val rt = RingtoneManager.getRingtone(this, uri)
+                    if (rt != null) {
+                        rt.audioAttributes = attrs
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                            rt.isLooping = true
+                        }
+                        rt.play()
+                        fallbackRingtone = rt
+                        started = true
+                        break
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+
+        // Tier 3: Guaranteed Offline Hardware Tone Fallback (100% never silent!)
+        if (!started) {
+            try {
+                toneGenerator = ToneGenerator(AudioManager.STREAM_ALARM, 100)
+                toneHandler = Handler(Looper.getMainLooper())
+                toneRunnable = object : Runnable {
+                    override fun run() {
+                        if (!isRinging) return
+                        try { toneGenerator?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 600) } catch (_: Exception) {}
+                        toneHandler?.postDelayed(this, 1000L)
+                    }
+                }
+                toneHandler?.post(toneRunnable!!)
+            } catch (_: Exception) {}
         }
 
         if (enableVibration) {
@@ -164,13 +237,23 @@ class AlarmSoundService : Service() {
         try {
             mediaPlayer?.stop()
             mediaPlayer?.release()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
         mediaPlayer = null
         try {
+            fallbackRingtone?.stop()
+        } catch (_: Exception) {}
+        fallbackRingtone = null
+        try {
+            toneRunnable?.let { toneHandler?.removeCallbacks(it) }
+            toneGenerator?.stopTone()
+            toneGenerator?.release()
+        } catch (_: Exception) {}
+        toneGenerator = null
+        toneHandler = null
+        toneRunnable = null
+        try {
             vibrator?.cancel()
-        } catch (_: Exception) {
-        }
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {

@@ -36,6 +36,7 @@ class AlarmActivity : AppCompatActivity() {
         val medName = intent.getStringExtra(AndroidNotificationAdapter.EXTRA_MED_NAME) ?: "Scheduled Medication"
         val patientName = intent.getStringExtra(AndroidNotificationAdapter.EXTRA_PATIENT_NAME) ?: "Patient"
         val scheduledTime = intent.getStringExtra(AndroidNotificationAdapter.EXTRA_SCHEDULED_TIME) ?: ""
+        val reminderMode = intent.getStringExtra(AndroidNotificationAdapter.EXTRA_REMINDER_MODE) ?: "persistent_alarm"
         val requestCode = intent.getIntExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, 1001)
         val snoozeMins = api.snoozeMinutes
 
@@ -61,7 +62,7 @@ class AlarmActivity : AppCompatActivity() {
         })
 
         topContent.addView(TextView(this).apply {
-            text = "PERSISTENT ALARM"
+            text = if (reminderMode == "persistent_alarm") "PERSISTENT ALARM" else "MEDICATION REMINDER"
             textSize = 12f
             setTypeface(null, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(context, R.color.mk_teal))

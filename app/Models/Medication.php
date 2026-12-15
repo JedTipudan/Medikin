@@ -20,7 +20,7 @@ final class Medication
         $sql = 'SELECT m.*, p.full_name AS patient_name, p.avatar_color AS patient_color,
                        inv.available_quantity, inv.low_stock_threshold, inv.unit AS inventory_unit
                 FROM medications m
-                INNER JOIN patients p ON p.id = m.patient_id
+                INNER JOIN patients p ON p.id = m.patient_id AND p.user_id = m.user_id
                 LEFT JOIN medication_inventory inv ON inv.medication_id = m.id
                 WHERE m.user_id = :uid';
         $params = [':uid' => $userId];
@@ -56,7 +56,7 @@ final class Medication
         $stmt = $this->pdo->prepare(
             'SELECT m.*, p.full_name AS patient_name
              FROM medications m
-             INNER JOIN patients p ON p.id = m.patient_id
+             INNER JOIN patients p ON p.id = m.patient_id AND p.user_id = m.user_id
              WHERE m.id = :id AND m.user_id = :uid
              LIMIT 1'
         );

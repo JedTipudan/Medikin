@@ -239,10 +239,9 @@ final class SettingsController
 
                     // Also sync initial inventory stock if provided
                     if (isset($data['initial_quantity']) && is_numeric($data['initial_quantity'])) {
-                        (new Inventory())->upsert($userId, [
-                            'patient_id'          => $resolvedPid,
+                        (new Inventory())->upsertForMedication($userId, [
                             'medication_id'       => $entityId,
-                            'quantity_remaining'  => (float)$data['initial_quantity'],
+                            'available_quantity'  => (float)$data['initial_quantity'],
                             'unit'                => (string)($data['unit'] ?? 'tablet'),
                             'low_stock_threshold' => (float)($data['low_stock_threshold'] ?? 10.0),
                         ]);
@@ -268,6 +267,25 @@ final class SettingsController
                                 date('Y-m-d'),
                                 date('Y-m-d', strtotime('+30 days'))
                             );
+                        }
+                    }
+                } elseif ($entity === 'medication' && $action === 'delete') {
+                    $medModel = new Medication();
+                    $medName = trim((string)($data['medication_name'] ?? $data['name'] ?? ''));
+                    if ($medName !== '') {
+                        $findStmt = $pdo->prepare(
+                            'SELECT id FROM medications WHERE user_id = :uid AND LOWER(name) = LOWER(:name)'
+                        );
+                        $findStmt->execute([':uid' => $userId, ':name' => $medName]);
+                        $ids = $findStmt->fetchAll(\PDO::FETCH_COLUMN);
+                        foreach ($ids as $delId) {
+                            $medModel->delete((int)$delId, $userId);
+                            $entityId = (int)$delId;
+                        }
+                    } elseif (!empty($data['medication_id'])) {
+                        $delId = (int)$data['medication_id'];
+                        if ($medModel->delete($delId, $userId)) {
+                            $entityId = $delId;
                         }
                     }
                 } elseif ($entity === 'activity' && $action === 'create') {

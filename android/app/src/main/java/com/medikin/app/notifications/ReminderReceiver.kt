@@ -54,20 +54,17 @@ class ReminderReceiver : BroadcastReceiver() {
         val displayTime = AndroidNotificationAdapter.formatTime12h(schedTime)
         val id = intent.getIntExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, 1001)
 
-        if (mode == "persistent_alarm") {
-            val svcIntent = Intent(context, AlarmSoundService::class.java).apply {
-                action = AlarmSoundService.ACTION_START
-                putExtra(AndroidNotificationAdapter.EXTRA_MED_NAME, medName)
-                putExtra(AndroidNotificationAdapter.EXTRA_PATIENT_NAME, patName)
-                putExtra(AndroidNotificationAdapter.EXTRA_SCHEDULED_TIME, schedTime)
-                putExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, id)
-            }
-            ContextCompat.startForegroundService(context, svcIntent)
-        } else {
-            val title = if (api.lockscreenPrivacy) "MediKin Reminder" else (intent.getStringExtra(AndroidNotificationAdapter.EXTRA_TITLE) ?: "MediKin Reminder")
-            val body = if (api.lockscreenPrivacy) "You have a scheduled dose at $displayTime." else (intent.getStringExtra(AndroidNotificationAdapter.EXTRA_BODY) ?: "You have a scheduled medication.")
-            adapter.showImmediateReminder(title, body, id)
+        // Launch AlarmSoundService for BOTH Normal Reminder and Persistent Alarm so both
+        // play clear audible sound, show Stop & Snooze buttons, and open MediKin when tapped.
+        val svcIntent = Intent(context, AlarmSoundService::class.java).apply {
+            action = AlarmSoundService.ACTION_START
+            putExtra(AndroidNotificationAdapter.EXTRA_MED_NAME, medName)
+            putExtra(AndroidNotificationAdapter.EXTRA_PATIENT_NAME, patName)
+            putExtra(AndroidNotificationAdapter.EXTRA_SCHEDULED_TIME, schedTime)
+            putExtra(AndroidNotificationAdapter.EXTRA_REMINDER_MODE, mode)
+            putExtra(AndroidNotificationAdapter.EXTRA_NOTIF_ID, id)
         }
+        ContextCompat.startForegroundService(context, svcIntent)
 
         // Automatically schedule the next day's recurring alarm if this wasn't a one-off snooze
         if (id < 50000 && schedTime.length >= 5 && !schedTime.contains("Snoozed")) {

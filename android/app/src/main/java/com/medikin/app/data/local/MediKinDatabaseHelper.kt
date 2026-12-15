@@ -299,7 +299,63 @@ class MediKinDatabaseHelper(context: Context) :
     }
 
     fun deleteMedication(medId: Long, accountEmail: String = "local") {
-        writableDatabase.delete("medications", "id = ? AND account_email = ?", arrayOf(medId.toString(), accountEmail.lowercase()))
+        val email = accountEmail.lowercase()
+        val db = writableDatabase
+        var medName = ""
+        var patName = ""
+        db.rawQuery(
+            "SELECT m.name, p.full_name FROM medications m LEFT JOIN patients p ON p.id = m.patient_id WHERE m.id = ? AND m.account_email = ? LIMIT 1",
+            arrayOf(medId.toString(), email)
+        ).use { c ->
+            if (c.moveToFirst()) {
+                medName = c.getString(0) ?: ""
+                patName = c.getString(1) ?: ""
+            }
+        }
+        db.delete("medications", "id = ? AND account_email = ?", arrayOf(medId.toString(), email))
+        if (medName.isNotBlank()) {
+            val payload = JSONObject().apply {
+                put("medication_id", medId)
+                put("medication_name", medName)
+                put("patient_name", patName)
+            }
+            enqueueSyncOp(db, email, "medication", "delete", payload)
+        }
+    }
+
+    /**
+     * Removes local SQLite medications that were deleted on Web so Mobile mirrors Web accurately.
+     * Skips pruning if there are still unsynced local medication creations waiting to upload.
+     */
+    fun pruneDeletedMedicationsFromServer(serverMedNamesLower: Set<String>, accountEmail: String): List<Long> {
+        val email = accountEmail.lowercase()
+        val db = writableDatabase
+        var hasPendingLocalCreates = false
+        db.rawQuery(
+            "SELECT COUNT(*) FROM sync_queue WHERE account_email = ? AND synced = 0 AND entity = 'medication'",
+            arrayOf(email)
+        ).use { c ->
+            if (c.moveToFirst() && c.getInt(0) > 0) hasPendingLocalCreates = true
+        }
+        if (hasPendingLocalCreates) return emptyList()
+
+        val removedIds = mutableListOf<Long>()
+        db.rawQuery(
+            "SELECT id, LOWER(TRIM(name)) FROM medications WHERE account_email = ?",
+            arrayOf(email)
+        ).use { c ->
+            while (c.moveToNext()) {
+                val id = c.getLong(0)
+                val nameLower = c.getString(1) ?: ""
+                if (!serverMedNamesLower.contains(nameLower)) {
+                    removedIds.add(id)
+                }
+            }
+        }
+        for (id in removedIds) {
+            db.delete("medications", "id = ? AND account_email = ?", arrayOf(id.toString(), email))
+        }
+        return removedIds
     }
 
     fun recordActivity(

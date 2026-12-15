@@ -1,0 +1,218 @@
+{
+  "info": {
+    "name": "MediKin REST API v1 — Defense & Postman Testing Collection",
+    "description": "Ready-to-import Postman collection for testing MediKin REST API (Health, Register/Add User, Login with Bearer Token, Medications CRUD, and Admin User Management including DELETE /api/v1/admin/users/{id}).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "https://medikinapp.alwaysdata.net/api/v1" },
+    { "key": "token", "value": "" },
+    { "key": "adminToken", "value": "" },
+    { "key": "testUserId", "value": "" },
+    { "key": "patientId", "value": "" },
+    { "key": "medId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Public Health Check (GET)",
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Accept", "value": "application/json" }],
+        "url": "{{baseUrl}}/health"
+      }
+    },
+    {
+      "name": "2. Add / Register Test User (POST)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.token) pm.collectionVariables.set('token', json.data.token);",
+              "if (json.data && json.data.user && json.data.user.id) pm.collectionVariables.set('testUserId', String(json.data.user.id));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"full_name\": \"Postman Test User\",\n  \"username\": \"postmantest01\",\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"password_confirmation\": \"TestPass123!\",\n  \"tracking_mode\": \"both\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/register"
+      }
+    },
+    {
+      "name": "3. Login as User (POST — saves {{token}})",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.token) pm.collectionVariables.set('token', json.data.token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "4. Get Current User Profile (GET /auth/me)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{baseUrl}}/auth/me"
+      }
+    },
+    {
+      "name": "5. Get User Patients (GET /patients)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.length > 0) pm.collectionVariables.set('patientId', String(json.data[0].id));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{baseUrl}}/patients"
+      }
+    },
+    {
+      "name": "6. Create Medication (POST /medications)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.id) pm.collectionVariables.set('medId', String(json.data.id));"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"patient_id\": {{patientId}},\n  \"name\": \"Vitamin C\",\n  \"strength\": \"500 mg\",\n  \"prescribed_dosage\": 1,\n  \"unit\": \"tablet\",\n  \"reminder_mode\": \"normal\",\n  \"initial_quantity\": 30\n}"
+        },
+        "url": "{{baseUrl}}/medications"
+      }
+    },
+    {
+      "name": "7. Delete Medication (DELETE /medications/{{medId}})",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{token}}" }
+        ],
+        "url": "{{baseUrl}}/medications/{{medId}}"
+      }
+    },
+    {
+      "name": "8. Admin Login (POST — saves {{adminToken}})",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json.data && json.data.token) pm.collectionVariables.set('adminToken', json.data.token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"REPLACE_WITH_YOUR_ADMIN_EMAIL\",\n  \"password\": \"REPLACE_WITH_YOUR_ADMIN_PASSWORD\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman Admin\"\n}"
+        },
+        "url": "{{baseUrl}}/auth/login"
+      }
+    },
+    {
+      "name": "9. Admin List Users (GET /admin/users)",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/users"
+      }
+    },
+    {
+      "name": "10. Admin Update User Status (PUT /admin/users/{{testUserId}}/status)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"disabled\"\n}"
+        },
+        "url": "{{baseUrl}}/admin/users/{{testUserId}}/status"
+      }
+    },
+    {
+      "name": "11. Admin Delete Test User (DELETE /admin/users/{{testUserId}})",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          { "key": "Accept", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+        ],
+        "url": "{{baseUrl}}/admin/users/{{testUserId}}"
+      }
+    }
+  ]
+}

@@ -61,6 +61,17 @@ class ApiClient(context: Context) {
         get() = prefs.getBoolean("lockscreen_privacy", false)
         set(value) = prefs.edit().putBoolean("lockscreen_privacy", value).apply()
 
+    // Per-user custom alarm sound (scoped to currentAccountEmail so each user keeps their own sound)
+    private fun userKey(base: String): String = "${base}_${(currentAccountEmail ?: "local").lowercase()}"
+
+    var alarmSoundUri: String?
+        get() = prefs.getString(userKey("alarm_sound_uri"), null)
+        set(value) = prefs.edit().putString(userKey("alarm_sound_uri"), value).apply()
+
+    var alarmSoundTitle: String
+        get() = prefs.getString(userKey("alarm_sound_title"), "Default Alarm Sound") ?: "Default Alarm Sound"
+        set(value) = prefs.edit().putString(userKey("alarm_sound_title"), value).apply()
+
     var notifPermissionAsked: Boolean
         get() = prefs.getBoolean("notif_permission_asked", false)
         set(value) = prefs.edit().putBoolean("notif_permission_asked", value).apply()
@@ -270,26 +281,34 @@ class ApiClient(context: Context) {
             val medResp = getJson("/medications")
             if (medResp.optBoolean("success", false)) {
                 val arr = medResp.optJSONArray("data") ?: JSONArray()
+                val serverActiveNames = mutableSetOf<String>()
                 for (i in 0 until arr.length()) {
                     val m = arr.getJSONObject(i)
+                    val st = m.optString("status", "active")
+                    if (st == "archived") continue
+                    val medName = m.optString("name", "").trim()
+                    if (medName.isEmpty()) continue
+                    serverActiveNames.add(medName.lowercase())
                     val sPid = m.optInt("patient_id")
                     val localPid = serverPatientIdToLocal[sPid]
                         ?: db.upsertPatientFromServer(m.optString("patient_name", userName), "Self", "", email)
                     val sMid = m.optInt("id")
                     val inserted = db.upsertMedicationFromServer(
                         patientId = localPid,
-                        name = m.optString("name", ""),
+                        name = medName,
                         strength = m.optString("strength", ""),
                         dosage = m.optDouble("prescribed_dosage", 1.0),
                         unit = m.optString("unit", "tablet"),
                         scheduleTime = schedTimeByMedId[sMid] ?: "",
                         stockQty = 30.0,
                         reminderMode = m.optString("reminder_mode", "normal"),
-                        status = m.optString("status", "active"),
+                        status = st,
                         accountEmail = email
                     )
                     if (inserted) addedCount++
                 }
+                val pruned = db.pruneDeletedMedicationsFromServer(serverActiveNames, email)
+                addedCount += pruned.size
             }
             addedCount
         } catch (_: Exception) {
