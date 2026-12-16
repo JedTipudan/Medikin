@@ -393,7 +393,7 @@ API_TOKEN_TTL_DAYS=30
 
 DB_HOST=${{MySQL.MYSQLHOST}}
 DB_PORT=${{MySQL.MYSQLPORT}}
-DB_NAME=${{MySQL.MYSQLDATABASE}}
+DB_NAME=medikinapp_db
 DB_USER=${{MySQL.MYSQLUSER}}
 DB_PASS=${{MySQL.MYSQLPASSWORD}}
 
@@ -405,20 +405,43 @@ GOOGLE_REDIRECT_URI=https://YOUR-RAILWAY-DOMAIN.up.railway.app/auth/google/callb
       </div>
 
       <div class="step-card">
-        <div class="step-title"><span class="step-num">6</span> Import <code>database/schema.sql</code> into Railway MySQL</div>
-        <p>Open your <strong>MySQL</strong> service in Railway &rarr; <strong>Variables</strong> tab and copy <code>MYSQL_PUBLIC_URL</code> (or <code>MYSQLHOST</code> / <code>MYSQLPORT</code> / <code>MYSQLUSER</code> / <code>MYSQLPASSWORD</code> / <code>MYSQLDATABASE</code>).</p>
-        <ul>
-          <li><strong>Option A (GUI — easiest):</strong> Connect using <strong>MySQL Workbench</strong>, <strong>HeidiSQL</strong>, or <strong>DBeaver</strong> with the public host, port, user, password, and database name, then run <code>database/schema.sql</code> (and optionally <code>database/seed.sql</code>).</li>
-          <li><strong>Option B (Command line):</strong></li>
-        </ul>
+        <div class="step-title"><span class="step-num">6</span> Connect MySQL Workbench &amp; Import <code>database/schema.sql</code></div>
+        <p><em>Note:</em> Your MediKin web service connects to MySQL privately via <code>mysql.railway.internal</code>, while <strong>MySQL Workbench</strong> on your laptop connects via Railway's <strong>Public Networking (TCP Proxy)</strong>.</p>
+        <p><strong>A. Get Your Public Host, Port &amp; Password in Railway</strong></p>
+        <ol>
+          <li>Click the <strong>MySQL</strong> service card in Railway.</li>
+          <li>Go to <strong>Settings &rarr; Networking</strong> (or click <strong>Networking</strong> on the right sidebar of Settings). Under <strong>Public Networking</strong>, make sure the <strong>TCP Proxy</strong> is enabled — copy the public host and port (e.g. <code>switchback.proxy.rlwy.net:12345</code>). <em>Do not use <code>mysql.railway.internal</code> in Workbench; that only works inside Railway.</em></li>
+          <li>Click the <strong>Database</strong> tab (top bar, next to <em>Overview</em>) &rarr; click <strong>Connect</strong> (or <strong>Credentials</strong>) to view and copy your <strong>Username</strong> (<code>root</code>), <strong>Password</strong>, and <strong>Database</strong> (<code>railway</code>).</li>
+        </ol>
+        <p><strong>B. Connect in MySQL Workbench (Step-by-Step)</strong></p>
+        <ol>
+          <li>Open <strong>MySQL Workbench</strong> and click the <strong>+</strong> button next to <strong>MySQL Connections</strong>.</li>
+          <li>Fill in the connection fields:
+            <ul>
+              <li><strong>Connection Name:</strong> <code>MediKin Railway</code></li>
+              <li><strong>Connection Method:</strong> <code>Standard (TCP/IP)</code></li>
+              <li><strong>Hostname:</strong> your Railway public proxy host (e.g. <code>switchback.proxy.rlwy.net</code>)</li>
+              <li><strong>Port:</strong> your Railway public proxy port (e.g. <code>12345</code> — <em>not</em> <code>3306</code>)</li>
+              <li><strong>Username:</strong> <code>root</code></li>
+              <li><strong>Password:</strong> click <strong>Store in Vault...</strong> &rarr; paste your Railway MySQL password &rarr; <strong>OK</strong></li>
+              <li><strong>Default Schema:</strong> <code>railway</code></li>
+            </ul>
+          </li>
+          <li>Click <strong>Test Connection</strong> &rarr; verify <em>"Successfully made the MySQL connection"</em> &rarr; click <strong>OK</strong>, save, and double-click <strong>MediKin Railway</strong> to open it.</li>
+        </ol>
+        <p><strong>C. Import <code>database/schema.sql</code> and the 2 Migrations</strong></p>
+        <ol>
+          <li>Click <strong>File &rarr; Open SQL Script...</strong>, choose <code>database/schema.sql</code>, and click the <strong>&#9889; Lightning Bolt</strong> icon (this creates and populates <code>medikinapp_db</code>).</li>
+          <li>Double-click <strong><code>medikinapp_db</code></strong> in the left <strong>Schemas</strong> panel so it turns <strong>bold</strong>.</li>
+          <li>Open and execute <code>database/migrations/002_admin_panel.sql</code> (&#9889; Lightning Bolt).</li>
+          <li>Open and execute <code>database/migrations/003_alarms_and_username.sql</code> (&#9889; Lightning Bolt).</li>
+          <li>Click <strong>Refresh (&#8635;)</strong> next to <em>Schemas</em> &rarr; expand <code>medikinapp_db &rarr; Tables</code> to confirm all tables exist.</li>
+        </ol>
+        <p>To promote your account to Administrator, register on the website first and run this query in MySQL Workbench:</p>
         <div class="code-wrap">
           <button class="copy-btn" data-copy>Copy</button>
-          <pre><code>mysql -h &lt;PUBLIC_HOST&gt; -P &lt;PUBLIC_PORT&gt; -u root -p railway &lt; database/schema.sql</code></pre>
-        </div>
-        <p>To create an administrator account, either run <code>scripts/create-admin.php</code> or register a user on the site and run:</p>
-        <div class="code-wrap">
-          <button class="copy-btn" data-copy>Copy</button>
-          <pre><code>UPDATE users SET role = 'admin' WHERE email = 'your-admin@example.com';</code></pre>
+          <pre><code>USE medikinapp_db;
+UPDATE users SET role = 'admin' WHERE email = 'your-admin@example.com';</code></pre>
         </div>
       </div>
 

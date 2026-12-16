@@ -34,6 +34,7 @@ $assetVer = static function (string $relPath): string {
       apiBase: <?= json_encode($baseUrl . '/api/v1') ?>,
       csrfToken: <?= json_encode($csrfToken) ?>
     };
+    try { sessionStorage.clear(); } catch (e) {}
     (function () {
       const btn = document.getElementById('btn-theme-toggle');
       function applyTheme(t) {

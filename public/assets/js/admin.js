@@ -52,6 +52,7 @@
   // Logout
   async function adminLogout() {
     try { await API.post('/auth/logout', {}); } catch {}
+    try { sessionStorage.clear(); } catch {}
     window.location.href = window.MEDIKIN.baseUrl + '/login';
   }
   const btnOut = document.getElementById('btn-admin-logout');

@@ -44,6 +44,16 @@ $assetVer = static function (string $relPath): string {
       user: <?= json_encode($currentUser) ?>,
       cookies: <?= json_encode($cookiePrefs) ?>
     };
+    try {
+      if (window.MEDIKIN.user && window.MEDIKIN.user.id) {
+        sessionStorage.setItem('medikin_session_active', 'true');
+        sessionStorage.setItem('medikin_user_id', String(window.MEDIKIN.user.id));
+        sessionStorage.setItem('medikin_user_name', String(window.MEDIKIN.user.full_name || ''));
+        sessionStorage.setItem('medikin_user_email', String(window.MEDIKIN.user.email || ''));
+        sessionStorage.setItem('medikin_user_role', String(window.MEDIKIN.user.role || 'user'));
+        sessionStorage.setItem('medikin_tracking_mode', String(window.MEDIKIN.user.tracking_mode || 'both'));
+      }
+    } catch (e) {}
   </script>
   <script src="<?= Helpers::e($baseUrl) ?>/assets/js/db.js?v=<?= $assetVer('assets/js/db.js') ?>"></script>
   <script src="<?= Helpers::e($baseUrl) ?>/assets/js/api.js?v=<?= $assetVer('assets/js/api.js') ?>"></script>
