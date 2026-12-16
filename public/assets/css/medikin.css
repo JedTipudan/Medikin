@@ -1312,3 +1312,101 @@ html, body {
     font-size: 12.5px;
   }
 }
+
+/* ==================== DIGITAL 12-HOUR TIME PICKER (MATCHING MOBILE ANDROID) ==================== */
+.digital-clock-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  background: var(--mk-surface-muted);
+  border: 1px solid var(--mk-border);
+  border-radius: 16px;
+  padding: 14px 12px;
+}
+.dc-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.dc-step-btn {
+  width: 72px;
+  height: 30px;
+  border: none;
+  border-radius: 10px;
+  background: var(--mk-teal-soft);
+  color: var(--mk-teal);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: background 0.12s ease, transform 0.08s ease;
+}
+.dc-step-btn:hover { background: var(--mk-teal-border); }
+.dc-step-btn:active { transform: scale(0.95); }
+.dc-digit {
+  width: 72px;
+  height: 54px;
+  border-radius: 12px;
+  background: var(--mk-surface);
+  border: 1.5px solid var(--mk-border);
+  color: var(--mk-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 30px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  letter-spacing: 0.02em;
+}
+.dc-colon {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 28px;
+  font-weight: 800;
+  color: var(--mk-teal);
+  padding: 0 2px;
+}
+.dc-ampm-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-left: 4px;
+}
+.dc-ampm-btn {
+  width: 54px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1px solid var(--mk-teal-border);
+  background: var(--mk-teal-soft);
+  color: var(--mk-teal);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.dc-ampm-btn.active {
+  background: var(--mk-teal);
+  border-color: var(--mk-teal);
+  color: #FFFFFF;
+}
+.dc-time-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--mk-teal-soft);
+  border: 1px solid var(--mk-teal-border);
+  color: var(--mk-teal);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.dc-time-chip button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+  padding: 0 2px;
+  line-height: 1;
+}

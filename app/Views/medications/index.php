@@ -145,9 +145,36 @@
           </div>
         </div>
         <div class="form-group" id="med-sched-times-wrap">
-          <label class="form-label" for="med-sched-times">Scheduled Times (24h HH:MM, comma-separated)</label>
-          <input class="form-control" id="med-sched-times" value="08:00" placeholder="08:00, 20:00">
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+          <label class="form-label">Scheduled Time (Digital 12-Hour Picker)</label>
+          <input type="hidden" id="med-sched-times" value="08:00">
+
+          <!-- Digital 12-Hour Clock Picker (matches Mobile Android AddMedicationActivity) -->
+          <div class="digital-clock-box" id="med-digital-clock">
+            <div class="dc-col">
+              <button type="button" class="dc-step-btn" id="dc-hour-up" aria-label="Increase hour">&#9650;</button>
+              <div class="dc-digit" id="dc-hour-val">08</div>
+              <button type="button" class="dc-step-btn" id="dc-hour-down" aria-label="Decrease hour">&#9660;</button>
+            </div>
+            <div class="dc-colon">:</div>
+            <div class="dc-col">
+              <button type="button" class="dc-step-btn" id="dc-min-up" aria-label="Increase minute">&#9650;</button>
+              <div class="dc-digit" id="dc-min-val">00</div>
+              <button type="button" class="dc-step-btn" id="dc-min-down" aria-label="Decrease minute">&#9660;</button>
+            </div>
+            <div class="dc-ampm-col">
+              <button type="button" class="dc-ampm-btn active" id="dc-am-btn">AM</button>
+              <button type="button" class="dc-ampm-btn" id="dc-pm-btn">PM</button>
+            </div>
+          </div>
+
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;">
+            <div id="med-time-chips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-dc-add-time" style="white-space:nowrap;">+ Add another time</button>
+          </div>
+
+          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
+            <button type="button" class="btn btn-soft btn-sm med-time-rel" data-add-min="1">In 1 min</button>
+            <button type="button" class="btn btn-soft btn-sm med-time-rel" data-add-min="2">In 2 min</button>
             <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00">Morning (8:00 AM)</button>
             <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00, 20:00">Morning &amp; Evening</button>
             <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00, 14:00, 20:00">3x Daily</button>

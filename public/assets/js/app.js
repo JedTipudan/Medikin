@@ -624,15 +624,114 @@
     if (modeEl) modeEl.onchange = () => loadMedsTable();
     document.getElementById('btn-open-med-modal').onclick = () => openMedModal(null);
 
+    // Digital 12-Hour Time Picker Controller (mirrors Android AddMedicationActivity)
+    let dcHour24 = 8;
+    let dcMin = 0;
+    let dcTimes = ['08:00'];
+
+    function dcFormat24(h, m) {
+      return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    }
+    function dcSyncUI() {
+      const h12 = dcHour24 === 0 ? 12 : (dcHour24 > 12 ? dcHour24 - 12 : dcHour24);
+      const isAm = dcHour24 < 12;
+      const hEl = document.getElementById('dc-hour-val');
+      const mEl = document.getElementById('dc-min-val');
+      const amEl = document.getElementById('dc-am-btn');
+      const pmEl = document.getElementById('dc-pm-btn');
+      if (hEl) hEl.textContent = String(h12).padStart(2, '0');
+      if (mEl) mEl.textContent = String(dcMin).padStart(2, '0');
+      if (amEl) amEl.classList.toggle('active', isAm);
+      if (pmEl) pmEl.classList.toggle('active', !isAm);
+
+      const cur24 = dcFormat24(dcHour24, dcMin);
+      if (dcTimes.length <= 1) {
+        dcTimes = [cur24];
+      } else {
+        dcTimes[dcTimes.length - 1] = cur24;
+      }
+      document.getElementById('med-sched-times').value = dcTimes.join(', ');
+
+      const chipsEl = document.getElementById('med-time-chips');
+      if (chipsEl) {
+        chipsEl.innerHTML = dcTimes.map((t, idx) => `
+          <span class="dc-time-chip">
+            ${esc(formatTime(t))}
+            ${dcTimes.length > 1 ? `<button type="button" data-rm-time="${idx}" aria-label="Remove time">&times;</button>` : ''}
+          </span>`).join('');
+        chipsEl.querySelectorAll('[data-rm-time]').forEach((rb) => {
+          rb.onclick = () => {
+            const i = Number(rb.dataset.rmTime);
+            dcTimes.splice(i, 1);
+            if (dcTimes.length === 0) dcTimes = ['08:00'];
+            const last = dcTimes[dcTimes.length - 1].split(':');
+            dcHour24 = parseInt(last[0], 10) || 8;
+            dcMin = parseInt(last[1], 10) || 0;
+            if (dcTimes.length === 1) document.getElementById('med-sched-pattern').value = 'once_daily';
+            dcSyncUI();
+          };
+        });
+      }
+      updateWizardLiveSchedule();
+    }
+
+    function dcLoadTimes(list) {
+      const clean = list.map((t) => t.trim()).filter(Boolean);
+      dcTimes = clean.length ? clean : ['08:00'];
+      const last = dcTimes[dcTimes.length - 1].split(':');
+      dcHour24 = parseInt(last[0], 10);
+      if (Number.isNaN(dcHour24)) dcHour24 = 8;
+      dcMin = parseInt(last[1], 10) || 0;
+      dcSyncUI();
+    }
+
+    const dcHourUp = document.getElementById('dc-hour-up');
+    const dcHourDown = document.getElementById('dc-hour-down');
+    const dcMinUp = document.getElementById('dc-min-up');
+    const dcMinDown = document.getElementById('dc-min-down');
+    const dcAmBtn = document.getElementById('dc-am-btn');
+    const dcPmBtn = document.getElementById('dc-pm-btn');
+    const dcAddTimeBtn = document.getElementById('btn-dc-add-time');
+
+    if (dcHourUp) dcHourUp.onclick = () => {
+      const base = dcHour24 < 12 ? 0 : 12;
+      dcHour24 = base + ((dcHour24 - base + 1) % 12);
+      dcSyncUI();
+    };
+    if (dcHourDown) dcHourDown.onclick = () => {
+      const base = dcHour24 < 12 ? 0 : 12;
+      dcHour24 = base + ((dcHour24 - base + 11) % 12);
+      dcSyncUI();
+    };
+    if (dcMinUp) dcMinUp.onclick = () => { dcMin = (dcMin + 1) % 60; dcSyncUI(); };
+    if (dcMinDown) dcMinDown.onclick = () => { dcMin = (dcMin + 59) % 60; dcSyncUI(); };
+    if (dcAmBtn) dcAmBtn.onclick = () => { if (dcHour24 >= 12) { dcHour24 -= 12; dcSyncUI(); } };
+    if (dcPmBtn) dcPmBtn.onclick = () => { if (dcHour24 < 12) { dcHour24 += 12; dcSyncUI(); } };
+    if (dcAddTimeBtn) dcAddTimeBtn.onclick = () => {
+      const nextH = (dcHour24 + 4) % 24;
+      dcHour24 = nextH;
+      dcTimes.push(dcFormat24(dcHour24, dcMin));
+      document.getElementById('med-sched-pattern').value = 'multiple_daily';
+      dcSyncUI();
+    };
+
     document.getElementById('med-sched-pattern').onchange = updateWizardLiveSchedule;
-    document.getElementById('med-sched-times').oninput = updateWizardLiveSchedule;
     document.querySelectorAll('.med-time-preset').forEach((b) => {
       b.onclick = () => {
-        document.getElementById('med-sched-times').value = b.dataset.times;
-        document.getElementById('med-sched-pattern').value = b.dataset.times.includes(',') ? 'multiple_daily' : 'once_daily';
-        updateWizardLiveSchedule();
+        const list = b.dataset.times.split(',');
+        document.getElementById('med-sched-pattern').value = list.length > 1 ? 'multiple_daily' : 'once_daily';
+        dcLoadTimes(list);
       };
     });
+    document.querySelectorAll('.med-time-rel').forEach((b) => {
+      b.onclick = () => {
+        const addMin = parseInt(b.dataset.addMin, 10) || 1;
+        const d = new Date(Date.now() + addMin * 60000);
+        document.getElementById('med-sched-pattern').value = 'once_daily';
+        dcLoadTimes([dcFormat24(d.getHours(), d.getMinutes())]);
+      };
+    });
+    dcSyncUI();
     document.querySelectorAll('.med-mode-card').forEach((card) => {
       card.onclick = () => {
         document.querySelectorAll('.med-mode-card').forEach((c) => {
@@ -714,7 +813,13 @@
         API.showToast(id ? 'Medication updated.' : 'Medication added successfully. Your reminder schedule is ready.', 'success');
       } catch (err) {
         if (err.isOffline && !id) {
-          await DB.enqueueSync('medication', 'create', payload);
+          const schedPat = document.getElementById('med-sched-pattern').value;
+          const times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
+          const offlinePayload = Object.assign({}, payload, { schedule_time: times[0] || '' });
+          await DB.enqueueSync({ entity: 'medication', action: 'create', payload: offlinePayload });
+          const existingMeds = await DB.getAll('medications');
+          existingMeds.unshift(Object.assign({ id: 'offline-' + Date.now(), patient_name: 'Offline' }, offlinePayload));
+          await DB.replaceAll('medications', existingMeds);
           API.showToast('Medication saved offline. Will sync automatically.', 'default');
         } else {
           API.showToast(err.message, 'error');
