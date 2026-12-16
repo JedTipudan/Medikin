@@ -25,7 +25,7 @@ final class AuthController
 
     public function register(array $req): void
     {
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+        $ip = RateLimiter::clientIp();
         if (!RateLimiter::check('register', $ip, 10, 300)) {
             Response::error('Too many registration attempts. Please try again later.', 429);
         }
@@ -174,28 +174,90 @@ final class AuthController
     {
         $body = $req['body'];
         $identifier = strtolower(trim((string)($body['email'] ?? $body['username'] ?? $body['identifier'] ?? '')));
-        $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
-
-        if (!RateLimiter::check('login', $ip . '|' . $identifier, 15, 300)) {
-            SystemLogger::log('login_rate_limited', 'security', 'Repeated failed login attempts triggered rate limit', 'warning', null, 'guest', 'auth', null);
-            Response::error('Too many login attempts. Please wait 5 minutes and try again.', 429);
-        }
+        $ip = RateLimiter::clientIp();
 
         if ($identifier === '' || empty($body['password'])) {
             Response::error('Email or username and password are required.', 422);
         }
 
         $user = $this->users->findByIdentifier($identifier);
-        if (!$user || !password_verify((string)$body['password'], (string)$user['password_hash'])) {
+
+        // Adaptive Rate Limiting Policy:
+        // - Unknown / non-existent email or username -> STRICT IP rate limit ACTIVE (5 attempts / 5 min)
+        // - Existing registered account              -> Rate limit DEACTIVATED (never blocks valid users)
+        if (!$user) {
+            $unknownLimit = 5;
+            $windowSec = (int)($this->securityConfig['rate_limit_window'] ?? 300);
+            $rl = RateLimiter::hit('login_unknown_account', $ip, $unknownLimit, $windowSec);
+            RateLimiter::sendHeaders($rl, 'unknown-account-throttle');
+
+            if (!$rl['allowed']) {
+                SystemLogger::log(
+                    'login_rate_limited',
+                    'security',
+                    'Blocked repeated login attempts with non-existent account(s)',
+                    'warning',
+                    null,
+                    'guest',
+                    'auth',
+                    null,
+                    ['policy' => 'unknown-account-throttle', 'attempts' => $rl['attempts'], 'retry_after_seconds' => $rl['retry_after_seconds']]
+                );
+                Response::error(
+                    'Too many attempts with unrecognized account credentials. Please wait before trying again.',
+                    429,
+                    [
+                        'rate_limit' => [
+                            'policy'              => 'active',
+                            'limit'               => $rl['limit'],
+                            'remaining'           => 0,
+                            'retry_after_seconds' => $rl['retry_after_seconds'],
+                            'reset_at'            => $rl['reset_at'],
+                        ],
+                    ]
+                );
+            }
+
             SystemLogger::log(
                 'failed_login',
                 'authentication',
-                'Failed login attempt',
+                'Failed login attempt for unrecognized account',
                 'warning',
-                $user ? (int)$user['id'] : null,
-                $user ? (string)$user['role'] : 'guest',
+                null,
+                'guest',
                 'auth',
-                $user ? (int)$user['id'] : null
+                null,
+                ['remaining_attempts' => $rl['remaining']]
+            );
+            Response::error(
+                'Invalid email/username or password.',
+                401,
+                [
+                    'rate_limit' => [
+                        'policy'    => 'active',
+                        'limit'     => $rl['limit'],
+                        'remaining' => $rl['remaining'],
+                        'reset_at'  => $rl['reset_at'],
+                    ],
+                ]
+            );
+        }
+
+        // Existing registered account: rate limit is deactivated
+        if (!headers_sent()) {
+            header('X-RateLimit-Policy: bypassed-registered-account');
+        }
+
+        if (!password_verify((string)$body['password'], (string)$user['password_hash'])) {
+            SystemLogger::log(
+                'failed_login',
+                'authentication',
+                'Failed login attempt (wrong password)',
+                'warning',
+                (int)$user['id'],
+                (string)$user['role'],
+                'auth',
+                (int)$user['id']
             );
             Response::error('Invalid email/username or password.', 401);
         }
@@ -204,6 +266,7 @@ final class AuthController
             Response::error('This account is disabled.', 403);
         }
 
+        RateLimiter::clear('login_unknown_account', $ip);
         RateLimiter::clear('login', $ip . '|' . $identifier);
         $this->users->updateLastLogin((int)$user['id']);
 

@@ -55,6 +55,47 @@
 </div>
 
 <script>
+let rateLimitTimer = null;
+function startCooldownTimer(seconds) {
+  const errBox = document.getElementById('auth-error');
+  const btn = document.getElementById('btn-login');
+  let left = Math.max(1, Number(seconds) || 60);
+  if (rateLimitTimer) clearInterval(rateLimitTimer);
+
+  function renderTick() {
+    const m = String(Math.floor(left / 60)).padStart(2, '0');
+    const s = String(left % 60).padStart(2, '0');
+    errBox.innerHTML = '<strong>Rate limit active (HTTP 429):</strong> Too many attempts with an unrecognized account. Try again in <code>' + m + ':' + s + '</code> — or sign in with a registered account.';
+    errBox.style.display = 'block';
+    btn.disabled = true;
+    btn.textContent = 'Locked (' + m + ':' + s + ')';
+  }
+  renderTick();
+  rateLimitTimer = setInterval(() => {
+    left--;
+    if (left <= 0) {
+      clearInterval(rateLimitTimer);
+      rateLimitTimer = null;
+      btn.disabled = false;
+      btn.textContent = 'Sign in';
+      errBox.style.display = 'none';
+    } else {
+      renderTick();
+    }
+  }, 1000);
+}
+
+// If the user switches to a different (e.g. registered) email, immediately allow submitting
+document.getElementById('login-email').addEventListener('input', () => {
+  if (rateLimitTimer) {
+    clearInterval(rateLimitTimer);
+    rateLimitTimer = null;
+    const btn = document.getElementById('btn-login');
+    btn.disabled = false;
+    btn.textContent = 'Sign in';
+  }
+});
+
 document.getElementById('login-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const errBox = document.getElementById('auth-error');
@@ -77,8 +118,18 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
       body: JSON.stringify({ email, password, platform: 'web' })
     });
     const data = await res.json();
+    if (res.status === 429) {
+      const rl = (data.errors && data.errors.rate_limit) || {};
+      startCooldownTimer(rl.retry_after_seconds || 300);
+      return;
+    }
     if (!res.ok || !data.success) {
-      throw new Error(data.message || 'Sign in failed.');
+      const rl = (data.errors && data.errors.rate_limit) || null;
+      let msg = data.message || 'Sign in failed.';
+      if (rl && rl.policy === 'active' && typeof rl.remaining === 'number') {
+        msg += ' (' + rl.remaining + ' of ' + rl.limit + ' attempts remaining before temporary cooldown)';
+      }
+      throw new Error(msg);
     }
     const dest = (data.data && data.data.user && data.data.user.role === 'admin') ? '/admin' : '/dashboard';
     window.location.href = window.MEDIKIN.baseUrl + dest;
