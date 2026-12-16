@@ -2,23 +2,55 @@
   "info": {
     "name": "MediKin REST API v1 — Defense & Postman Testing Collection",
     "description": "Ready-to-import Postman collection for testing MediKin REST API (Health, Register/Add User, Login with Bearer Token, Medications CRUD, and Admin User Management including DELETE /api/v1/admin/users/{id}).",
-    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_postman_id": "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
   },
   "variable": [
-    { "key": "baseUrl", "value": "https://medikinapp.alwaysdata.net/api/v1" },
-    { "key": "token", "value": "" },
-    { "key": "adminToken", "value": "" },
-    { "key": "testUserId", "value": "" },
-    { "key": "patientId", "value": "" },
-    { "key": "medId", "value": "" }
+    {
+      "key": "baseUrl",
+      "value": "https://medikinapp.alwaysdata.net/api/v1"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "testUserId",
+      "value": ""
+    },
+    {
+      "key": "patientId",
+      "value": ""
+    },
+    {
+      "key": "medId",
+      "value": ""
+    }
   ],
   "item": [
     {
       "name": "1. Public Health Check (GET)",
       "request": {
         "method": "GET",
-        "header": [{ "key": "Accept", "value": "application/json" }],
-        "url": "{{baseUrl}}/health"
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "health"
+          ]
+        }
       }
     },
     {
@@ -29,8 +61,8 @@
           "script": {
             "exec": [
               "const json = pm.response.json();",
-              "if (json.data && json.data.token) pm.collectionVariables.set('token', json.data.token);",
-              "if (json.data && json.data.user && json.data.user.id) pm.collectionVariables.set('testUserId', String(json.data.user.id));"
+              "if (json.data && json.data.token) { pm.collectionVariables.set('token', json.data.token); pm.environment.set('token', json.data.token); }",
+              "if (json.data && json.data.user && json.data.user.id) { pm.collectionVariables.set('testUserId', String(json.data.user.id)); pm.environment.set('testUserId', String(json.data.user.id)); }"
             ],
             "type": "text/javascript"
           }
@@ -39,14 +71,34 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Accept", "value": "application/json" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"full_name\": \"Postman Test User\",\n  \"username\": \"postmantest01\",\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"password_confirmation\": \"TestPass123!\",\n  \"tracking_mode\": \"both\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}"
+          "raw": "{\n  \"full_name\": \"Postman Test User\",\n  \"username\": \"postmantest01\",\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"password_confirmation\": \"TestPass123!\",\n  \"tracking_mode\": \"both\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
-        "url": "{{baseUrl}}/auth/register"
+        "url": {
+          "raw": "{{baseUrl}}/auth/register",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "register"
+          ]
+        }
       }
     },
     {
@@ -66,14 +118,34 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Accept", "value": "application/json" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}"
+          "raw": "{\n  \"email\": \"postmantest01@example.com\",\n  \"password\": \"TestPass123!\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
-        "url": "{{baseUrl}}/auth/login"
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
       }
     },
     {
@@ -81,10 +153,25 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/auth/me"
+        "url": {
+          "raw": "{{baseUrl}}/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "me"
+          ]
+        }
       }
     },
     {
@@ -104,10 +191,24 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/patients"
+        "url": {
+          "raw": "{{baseUrl}}/patients",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "patients"
+          ]
+        }
       }
     },
     {
@@ -127,15 +228,37 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"patient_id\": {{patientId}},\n  \"name\": \"Vitamin C\",\n  \"strength\": \"500 mg\",\n  \"prescribed_dosage\": 1,\n  \"unit\": \"tablet\",\n  \"reminder_mode\": \"normal\",\n  \"initial_quantity\": 30\n}"
+          "raw": "{\n  \"patient_id\": {{patientId}},\n  \"name\": \"Vitamin C\",\n  \"strength\": \"500 mg\",\n  \"prescribed_dosage\": 1,\n  \"unit\": \"tablet\",\n  \"reminder_mode\": \"normal\",\n  \"initial_quantity\": 30\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
-        "url": "{{baseUrl}}/medications"
+        "url": {
+          "raw": "{{baseUrl}}/medications",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "medications"
+          ]
+        }
       }
     },
     {
@@ -143,10 +266,25 @@
       "request": {
         "method": "DELETE",
         "header": [
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{token}}" }
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
         ],
-        "url": "{{baseUrl}}/medications/{{medId}}"
+        "url": {
+          "raw": "{{baseUrl}}/medications/{{medId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "medications",
+            "{{medId}}"
+          ]
+        }
       }
     },
     {
@@ -157,7 +295,7 @@
           "script": {
             "exec": [
               "const json = pm.response.json();",
-              "if (json.data && json.data.token) pm.collectionVariables.set('adminToken', json.data.token);"
+              "if (json.data && json.data.token) { pm.collectionVariables.set('adminToken', json.data.token); pm.environment.set('adminToken', json.data.token); }"
             ],
             "type": "text/javascript"
           }
@@ -166,14 +304,34 @@
       "request": {
         "method": "POST",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Accept", "value": "application/json" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"email\": \"REPLACE_WITH_YOUR_ADMIN_EMAIL\",\n  \"password\": \"REPLACE_WITH_YOUR_ADMIN_PASSWORD\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman Admin\"\n}"
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\",\n  \"issue_token\": true,\n  \"device_name\": \"Postman Admin\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
-        "url": "{{baseUrl}}/auth/login"
+        "url": {
+          "raw": "{{baseUrl}}/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        }
       }
     },
     {
@@ -181,10 +339,25 @@
       "request": {
         "method": "GET",
         "header": [
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
         ],
-        "url": "{{baseUrl}}/admin/users"
+        "url": {
+          "raw": "{{baseUrl}}/admin/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users"
+          ]
+        }
       }
     },
     {
@@ -192,15 +365,40 @@
       "request": {
         "method": "PUT",
         "header": [
-          { "key": "Content-Type", "value": "application/json" },
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
         ],
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"status\": \"disabled\"\n}"
+          "raw": "{\n  \"status\": \"disabled\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
         },
-        "url": "{{baseUrl}}/admin/users/{{testUserId}}/status"
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{testUserId}}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{testUserId}}",
+            "status"
+          ]
+        }
       }
     },
     {
@@ -208,10 +406,26 @@
       "request": {
         "method": "DELETE",
         "header": [
-          { "key": "Accept", "value": "application/json" },
-          { "key": "Authorization", "value": "Bearer {{adminToken}}" }
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
         ],
-        "url": "{{baseUrl}}/admin/users/{{testUserId}}"
+        "url": {
+          "raw": "{{baseUrl}}/admin/users/{{testUserId}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "admin",
+            "users",
+            "{{testUserId}}"
+          ]
+        }
       }
     }
   ]

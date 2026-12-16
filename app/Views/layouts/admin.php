@@ -1,6 +1,10 @@
 <?php
 use App\Core\Helpers;
 $theme = $cookiePrefs['theme'] ?? 'light';
+$assetVer = static function (string $relPath): string {
+    $full = MEDIKIN_ROOT . '/public/' . ltrim($relPath, '/');
+    return (string) (@filemtime($full) ?: '2');
+};
 $adminNav = [
     ['id' => 'admin-dashboard',     'href' => '/admin',               'label' => 'Dashboard',           'icon' => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'],
     ['id' => 'admin-users',         'href' => '/admin/users',         'label' => 'User Management',     'icon' => '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'],
@@ -19,7 +23,7 @@ $adminNav = [
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title><?= Helpers::e($pageTitle) ?> — MediKin Admin</title>
   <link rel="icon" type="image/svg+xml" href="<?= Helpers::e($baseUrl) ?>/assets/img/medikin-logo.svg">
-  <link rel="stylesheet" href="<?= Helpers::e($baseUrl) ?>/assets/css/medikin.css">
+  <link rel="stylesheet" href="<?= Helpers::e($baseUrl) ?>/assets/css/medikin.css?v=<?= $assetVer('assets/css/medikin.css') ?>">
 </head>
 <body data-admin-page="<?= Helpers::e($activeNav) ?>">
   <div class="app-shell">
@@ -79,7 +83,7 @@ $adminNav = [
       user: <?= json_encode($currentUser) ?>
     };
   </script>
-  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/api.js"></script>
-  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/admin.js"></script>
+  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/api.js?v=<?= $assetVer('assets/js/api.js') ?>"></script>
+  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/admin.js?v=<?= $assetVer('assets/js/admin.js') ?>"></script>
 </body>
 </html>

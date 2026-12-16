@@ -1004,7 +1004,7 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; }
     flex-shrink: 0;
   }
   .mobile-sidebar-backdrop.open {
-    display: block;
+    display: block !important;
     position: fixed;
     inset: 0;
     background: rgba(15, 23, 42, 0.48);

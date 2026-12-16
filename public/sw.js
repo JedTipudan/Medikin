@@ -2,7 +2,7 @@
  * MediKin Service Worker
  * Provides offline app-shell caching, static asset caching, and supported notification clicks.
  */
-const CACHE_NAME = 'medikin-shell-v1';
+const CACHE_NAME = 'medikin-shell-v2';
 const STATIC_ASSETS = [
   './assets/css/medikin.css',
   './assets/js/db.js',
@@ -51,7 +51,23 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Cache-first for static assets
+  // Network-first for CSS/JS so deployed UI & logic updates take effect immediately, fallback to cache offline
+  if (url.pathname.endsWith('.css') || url.pathname.endsWith('.js')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // Cache-first for static images & manifest
   event.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;

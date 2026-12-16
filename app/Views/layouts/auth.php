@@ -1,6 +1,10 @@
 <?php
 use App\Core\Helpers;
 $theme = $cookiePrefs['theme'] ?? 'light';
+$assetVer = static function (string $relPath): string {
+    $full = MEDIKIN_ROOT . '/public/' . ltrim($relPath, '/');
+    return (string) (@filemtime($full) ?: '2');
+};
 ?>
 <!DOCTYPE html>
 <html lang="<?= Helpers::e($cookiePrefs['language'] ?? 'en') ?>" data-theme="<?= Helpers::e($theme) ?>">
@@ -10,7 +14,7 @@ $theme = $cookiePrefs['theme'] ?? 'light';
   <meta name="theme-color" content="#0F766E">
   <title><?= Helpers::e($pageTitle) ?> — MediKin</title>
   <link rel="icon" type="image/svg+xml" href="<?= Helpers::e($baseUrl) ?>/assets/img/medikin-logo.svg">
-  <link rel="stylesheet" href="<?= Helpers::e($baseUrl) ?>/assets/css/medikin.css">
+  <link rel="stylesheet" href="<?= Helpers::e($baseUrl) ?>/assets/css/medikin.css?v=<?= $assetVer('assets/css/medikin.css') ?>">
 </head>
 <body data-page="<?= Helpers::e($activeNav) ?>">
   <div style="position:fixed;top:14px;left:18px;right:18px;display:flex;justify-content:space-between;align-items:center;z-index:20;">
@@ -47,6 +51,6 @@ $theme = $cookiePrefs['theme'] ?? 'light';
       });
     })();
   </script>
-  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/api.js"></script>
+  <script src="<?= Helpers::e($baseUrl) ?>/assets/js/api.js?v=<?= $assetVer('assets/js/api.js') ?>"></script>
 </body>
 </html>

@@ -1,0 +1,10 @@
+.git
+.gitignore
+android/
+private-guide/
+guide.html
+config/.env
+.env
+storage/backups/*.json
+storage/backups/*.sql
+*.log

@@ -53,6 +53,15 @@ if ($route === '/logout') {
     exit;
 }
 
+// Handle Google OAuth 2.0 Sign-In routes (External Service Integration)
+if ($route === '/auth/google' || $route === '/auth/google/callback') {
+    $googleAuth = new \App\Controllers\GoogleAuthController($config, $baseUrl);
+    if ($route === '/auth/google') {
+        $googleAuth->redirect();
+    }
+    $googleAuth->callback();
+}
+
 // Public routes vs protected routes
 $publicRoutes = ['/', '/login', '/register'];
 $isLoggedIn = Session::isAuthenticated();
