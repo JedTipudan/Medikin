@@ -143,32 +143,33 @@ class AlarmSoundService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        // Build ordered candidate URIs: user's chosen sound (cached file + original URI) -> system defaults
-        val candidates = mutableListOf<android.net.Uri>()
+        // Build two separate lists so the user's selected sound is ALWAYS exhausted across
+        // BOTH MediaPlayer and RingtoneManager BEFORE ever falling back to phone defaults.
+        val userCandidates = mutableListOf<android.net.Uri>()
         api.alarmSoundUri?.takeIf { it.isNotBlank() }?.let {
-            try { candidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
+            try { userCandidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
         }
         api.alarmSoundOriginalUri?.takeIf { it.isNotBlank() }?.let {
-            try { candidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
+            try { userCandidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
         }
+
+        val defaultCandidates = mutableListOf<android.net.Uri>()
         val alarmDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val notifDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
         val ringDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
         if (isPersistent) {
-            alarmDef?.let { candidates.add(it) }
-            ringDef?.let { candidates.add(it) }
-            notifDef?.let { candidates.add(it) }
+            alarmDef?.let { defaultCandidates.add(it) }
+            ringDef?.let { defaultCandidates.add(it) }
+            notifDef?.let { defaultCandidates.add(it) }
         } else {
-            notifDef?.let { candidates.add(it) }
-            alarmDef?.let { candidates.add(it) }
-            ringDef?.let { candidates.add(it) }
+            notifDef?.let { defaultCandidates.add(it) }
+            alarmDef?.let { defaultCandidates.add(it) }
+            ringDef?.let { defaultCandidates.add(it) }
         }
 
-        // Tier 1: Try MediaPlayer across every candidate URI (catching setDataSource + prepare + start!)
-        var started = false
-        for (uri in candidates.distinct()) {
+        fun tryPlayMediaPlayer(uri: android.net.Uri): Boolean {
             var mp: MediaPlayer? = null
-            try {
+            return try {
                 mp = MediaPlayer().apply {
                     setAudioAttributes(attrs)
                     if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
@@ -181,29 +182,47 @@ class AlarmSoundService : Service() {
                     start()
                 }
                 mediaPlayer = mp
-                started = true
-                break
+                true
             } catch (_: Exception) {
                 try { mp?.release() } catch (_: Exception) {}
+                false
             }
         }
 
-        // Tier 2: Fallback to Android Ringtone API (works even when MediaPlayer is restricted offline)
-        if (!started) {
-            for (uri in candidates.distinct()) {
-                try {
-                    val rt = RingtoneManager.getRingtone(this, uri)
-                    if (rt != null) {
-                        rt.audioAttributes = attrs
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                            rt.isLooping = true
-                        }
-                        rt.play()
-                        fallbackRingtone = rt
-                        started = true
-                        break
+        fun tryPlayRingtone(uri: android.net.Uri): Boolean {
+            if (uri.scheme == "file") return false
+            return try {
+                val rt = RingtoneManager.getRingtone(this, uri)
+                if (rt != null) {
+                    rt.audioAttributes = attrs
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                        rt.isLooping = true
                     }
-                } catch (_: Exception) {}
+                    rt.play()
+                    fallbackRingtone = rt
+                    true
+                } else false
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        var started = false
+        // Priority 1: User's permanently selected sound (MediaPlayer first, then RingtoneManager)
+        for (uri in userCandidates.distinct()) {
+            if (tryPlayMediaPlayer(uri) || tryPlayRingtone(uri)) {
+                started = true
+                break
+            }
+        }
+
+        // Priority 2: System default sounds ONLY if no custom sound is set or unreadable
+        if (!started) {
+            for (uri in defaultCandidates.distinct()) {
+                if (tryPlayMediaPlayer(uri) || tryPlayRingtone(uri)) {
+                    started = true
+                    break
+                }
             }
         }
 

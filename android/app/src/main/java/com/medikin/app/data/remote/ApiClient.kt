@@ -61,20 +61,40 @@ class ApiClient(context: Context) {
         get() = prefs.getBoolean("lockscreen_privacy", false)
         set(value) = prefs.edit().putBoolean("lockscreen_privacy", value).apply()
 
-    // Per-user custom alarm sound (scoped to currentAccountEmail so each user keeps their own sound)
+    // Permanent custom alarm sound (saved to both account-scoped & device-global keys synchronously
+    // so going offline/online, syncing, or restarting never resets the user's chosen sound)
     private fun userKey(base: String): String = "${base}_${(currentAccountEmail ?: "local").lowercase()}"
 
     var alarmSoundUri: String?
         get() = prefs.getString(userKey("alarm_sound_uri"), null)
-        set(value) = prefs.edit().putString(userKey("alarm_sound_uri"), value).apply()
+            ?: prefs.getString("alarm_sound_uri_global", null)
+        set(value) {
+            prefs.edit()
+                .putString(userKey("alarm_sound_uri"), value)
+                .putString("alarm_sound_uri_global", value)
+                .commit()
+        }
 
     var alarmSoundOriginalUri: String?
         get() = prefs.getString(userKey("alarm_sound_original_uri"), null)
-        set(value) = prefs.edit().putString(userKey("alarm_sound_original_uri"), value).apply()
+            ?: prefs.getString("alarm_sound_original_uri_global", null)
+        set(value) {
+            prefs.edit()
+                .putString(userKey("alarm_sound_original_uri"), value)
+                .putString("alarm_sound_original_uri_global", value)
+                .commit()
+        }
 
     var alarmSoundTitle: String
-        get() = prefs.getString(userKey("alarm_sound_title"), "Default Alarm Sound") ?: "Default Alarm Sound"
-        set(value) = prefs.edit().putString(userKey("alarm_sound_title"), value).apply()
+        get() = prefs.getString(userKey("alarm_sound_title"), null)
+            ?: prefs.getString("alarm_sound_title_global", null)
+            ?: "Default Alarm Sound"
+        set(value) {
+            prefs.edit()
+                .putString(userKey("alarm_sound_title"), value)
+                .putString("alarm_sound_title_global", value)
+                .commit()
+        }
 
     var notifPermissionAsked: Boolean
         get() = prefs.getBoolean("notif_permission_asked", false)
