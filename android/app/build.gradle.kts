@@ -22,7 +22,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "1.0.0"
-        buildConfigField("String", "DEFAULT_API_BASE_URL", "\"https://medikinapp.alwaysdata.net/api/v1\"")
+        buildConfigField("String", "DEFAULT_API_BASE_URL", "\"https://medikin-production.up.railway.app/api/v1\"")
     }
 
     signingConfigs {

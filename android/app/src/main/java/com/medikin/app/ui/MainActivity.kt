@@ -75,11 +75,23 @@ class MainActivity : AppCompatActivity() {
             if (pickedUri != null) {
                 val ringtone = RingtoneManager.getRingtone(this, pickedUri)
                 val title = ringtone?.getTitle(this)?.takeIf { it.isNotBlank() } ?: "Custom Alarm Sound"
-                api.alarmSoundUri = pickedUri.toString()
+                // Persist read permission if supported, and cache a local copy in app storage
+                // so the chosen sound ALWAYS plays offline on the 2nd, 3rd, and future alarms.
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        pickedUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {}
+                val savedUri = cacheAlarmSoundLocally(pickedUri) ?: pickedUri.toString()
+                api.alarmSoundUri = savedUri
+                api.alarmSoundOriginalUri = pickedUri.toString()
                 api.alarmSoundTitle = title
-                Toast.makeText(this, "Alarm sound set to: $title", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this, "Alarm sound set to: $title (used for all reminders & alarms)", Toast.LENGTH_SHORT).show()
             } else {
+                clearCachedAlarmSound()
                 api.alarmSoundUri = null
+                api.alarmSoundOriginalUri = null
                 api.alarmSoundTitle = "Default Alarm Sound"
                 Toast.makeText(this, "Alarm sound reset to Default.", Toast.LENGTH_SHORT).show()
             }
@@ -87,8 +99,32 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun cachedAlarmSoundFile(): java.io.File {
+        val key = (api.currentAccountEmail ?: "local").lowercase().hashCode()
+        return java.io.File(filesDir, "medikin_alarm_$key.audio")
+    }
+
+    private fun cacheAlarmSoundLocally(uri: Uri): String? {
+        return try {
+            val dest = cachedAlarmSoundFile()
+            contentResolver.openInputStream(uri)?.use { input ->
+                java.io.FileOutputStream(dest).use { output ->
+                    input.copyTo(output)
+                }
+            }
+            if (dest.exists() && dest.length() > 0L) Uri.fromFile(dest).toString() else null
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun clearCachedAlarmSound() {
+        try { cachedAlarmSoundFile().delete() } catch (_: Exception) {}
+    }
+
     private fun openAlarmSoundPicker() {
-        val currentUri = api.alarmSoundUri?.let { Uri.parse(it) }
+        val currentUri = (api.alarmSoundOriginalUri ?: api.alarmSoundUri)?.let { Uri.parse(it) }
+            ?.takeIf { it.scheme != "file" }
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
         val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
             putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)

@@ -122,9 +122,9 @@ class AlarmSoundService : Service() {
             startForeground(FOREGROUND_ID, notification)
         }
 
-        if (!isRinging) {
-            startAlarmPlayback(api.alarmVibration, isPersistent)
-        }
+        // Always reset any prior playback cleanly before starting so 2nd+ alarms never get stuck
+        stopAlarmPlayback()
+        startAlarmPlayback(api.alarmVibration, isPersistent)
 
         try {
             startActivity(fullScreenIntent)
@@ -143,9 +143,12 @@ class AlarmSoundService : Service() {
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
 
-        // Build ordered candidate URIs: user's chosen sound -> default alarm -> ringtone -> notification
+        // Build ordered candidate URIs: user's chosen sound (cached file + original URI) -> system defaults
         val candidates = mutableListOf<android.net.Uri>()
         api.alarmSoundUri?.takeIf { it.isNotBlank() }?.let {
+            try { candidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
+        }
+        api.alarmSoundOriginalUri?.takeIf { it.isNotBlank() }?.let {
             try { candidates.add(android.net.Uri.parse(it)) } catch (_: Exception) {}
         }
         val alarmDef = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
@@ -168,7 +171,11 @@ class AlarmSoundService : Service() {
             try {
                 mp = MediaPlayer().apply {
                     setAudioAttributes(attrs)
-                    setDataSource(this@AlarmSoundService, uri)
+                    if (uri.scheme == "file" && !uri.path.isNullOrBlank()) {
+                        setDataSource(uri.path)
+                    } else {
+                        setDataSource(this@AlarmSoundService, uri)
+                    }
                     isLooping = true
                     prepare()
                     start()

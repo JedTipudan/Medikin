@@ -97,14 +97,18 @@ class AndroidNotificationAdapter(private val context: Context) {
         }
         val piFlags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         val openPi = PendingIntent.getActivity(context, notifId + 40000, openIntent, piFlags)
-        val soundUri = android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
+        val api = ApiClient(context)
+        val chosenUri = (api.alarmSoundOriginalUri ?: api.alarmSoundUri)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { try { android.net.Uri.parse(it) } catch (_: Exception) { null } }
+        val soundUri = chosenUri?.takeIf { it.scheme != "file" }
+            ?: android.media.RingtoneManager.getDefaultUri(android.media.RingtoneManager.TYPE_NOTIFICATION)
 
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_medikin_logo)
             .setContentTitle(title)
             .setContentText(body)
             .setSound(soundUri)
-            .setDefaults(NotificationCompat.DEFAULT_ALL)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(openPi)
             .setAutoCancel(true)
@@ -112,6 +116,29 @@ class AndroidNotificationAdapter(private val context: Context) {
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(notifId, notification)
+
+        // Also play user's cached custom sound once on USAGE_ALARM if a custom sound was selected
+        val customPath = api.alarmSoundUri?.takeIf { it.startsWith("file://") }?.let {
+            try { android.net.Uri.parse(it).path } catch (_: Exception) { null }
+        }
+        if (!customPath.isNullOrBlank()) {
+            try {
+                val mp = android.media.MediaPlayer().apply {
+                    setAudioAttributes(
+                        android.media.AudioAttributes.Builder()
+                            .setUsage(android.media.AudioAttributes.USAGE_ALARM)
+                            .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                            .build()
+                    )
+                    setDataSource(customPath)
+                    isLooping = false
+                    setOnCompletionListener { player -> try { player.release() } catch (_: Exception) {} }
+                    prepare()
+                    start()
+                }
+                mp.setOnErrorListener { player, _, _ -> try { player.release() } catch (_: Exception) {}; true }
+            } catch (_: Exception) {}
+        }
     }
 
     fun scheduleDailyReminder(

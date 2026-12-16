@@ -68,6 +68,10 @@ class ApiClient(context: Context) {
         get() = prefs.getString(userKey("alarm_sound_uri"), null)
         set(value) = prefs.edit().putString(userKey("alarm_sound_uri"), value).apply()
 
+    var alarmSoundOriginalUri: String?
+        get() = prefs.getString(userKey("alarm_sound_original_uri"), null)
+        set(value) = prefs.edit().putString(userKey("alarm_sound_original_uri"), value).apply()
+
     var alarmSoundTitle: String
         get() = prefs.getString(userKey("alarm_sound_title"), "Default Alarm Sound") ?: "Default Alarm Sound"
         set(value) = prefs.edit().putString(userKey("alarm_sound_title"), value).apply()
