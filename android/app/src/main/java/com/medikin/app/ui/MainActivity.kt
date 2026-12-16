@@ -288,18 +288,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun triggerAutomaticSync() {
-        val pendingCount = db.getPendingSyncOps(acctEmail()).size
         Thread {
+            val pendingNow = db.getPendingSyncOps(acctEmail()).size
             val reachable = api.isServerReachable()
             if (!reachable) {
                 runOnUiThread {
-                    syncStatusPill.text = if (pendingCount > 0) "● Offline ($pendingCount pending)" else "● Offline"
+                    syncStatusPill.text = if (pendingNow > 0) "● Offline ($pendingNow pending)" else "● Offline"
                     syncStatusPill.setTextColor(ContextCompat.getColor(this, R.color.mk_amber))
                 }
                 return@Thread
             }
-            if (pendingCount > 0) {
-                runOnUiThread { syncStatusPill.text = "● Syncing ($pendingCount)..." }
+            if (pendingNow > 0) {
+                runOnUiThread { syncStatusPill.text = "● Syncing ($pendingNow)..." }
                 api.syncPendingOperations(db)
             }
             val pulled = api.pullServerData(db)

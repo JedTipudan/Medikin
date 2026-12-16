@@ -314,13 +314,54 @@ class MediKinDatabaseHelper(context: Context) :
         }
         db.delete("medications", "id = ? AND account_email = ?", arrayOf(medId.toString(), email))
         if (medName.isNotBlank()) {
+            // If this medication was created offline and never synced yet, cancel its pending create op too
+            val targetLower = medName.trim().lowercase()
+            val opsToRemove = mutableListOf<String>()
+            db.rawQuery(
+                "SELECT operation_id, payload_json FROM pending_sync_ops WHERE account_email = ? AND entity = 'medication' AND action = 'create'",
+                arrayOf(email)
+            ).use { c ->
+                while (c.moveToNext()) {
+                    val opId = c.getString(0)
+                    val pJson = c.getString(1) ?: "{}"
+                    val pName = try { JSONObject(pJson).optString("name", "").trim().lowercase() } catch (_: Exception) { "" }
+                    if (pName == targetLower) opsToRemove.add(opId)
+                }
+            }
+            for (opId in opsToRemove) {
+                db.delete("pending_sync_ops", "operation_id = ?", arrayOf(opId))
+            }
+
             val payload = JSONObject().apply {
                 put("medication_id", medId)
-                put("medication_name", medName)
-                put("patient_name", patName)
+                put("medication_name", medName.trim())
+                put("patient_name", patName.trim())
             }
             enqueueSyncOp(db, email, "medication", "delete", payload)
         }
+    }
+
+    /**
+     * Returns lowercase trimmed names of medications currently queued for offline deletion,
+     * so pullServerData() never resurrects a medication the user already deleted offline.
+     */
+    fun getPendingDeletedMedicationNames(accountEmail: String = "local"): Set<String> {
+        val email = accountEmail.lowercase()
+        val names = mutableSetOf<String>()
+        readableDatabase.rawQuery(
+            "SELECT payload_json FROM pending_sync_ops WHERE account_email = ? AND entity = 'medication' AND action = 'delete'",
+            arrayOf(email)
+        ).use { c ->
+            while (c.moveToNext()) {
+                val pJson = c.getString(0) ?: "{}"
+                try {
+                    val obj = JSONObject(pJson)
+                    val n = obj.optString("medication_name", obj.optString("name", "")).trim().lowercase()
+                    if (n.isNotEmpty()) names.add(n)
+                } catch (_: Exception) {}
+            }
+        }
+        return names
     }
 
     /**
@@ -332,7 +373,7 @@ class MediKinDatabaseHelper(context: Context) :
         val db = writableDatabase
         var hasPendingLocalCreates = false
         db.rawQuery(
-            "SELECT COUNT(*) FROM sync_queue WHERE account_email = ? AND synced = 0 AND entity = 'medication'",
+            "SELECT COUNT(*) FROM pending_sync_ops WHERE account_email = ? AND entity = 'medication' AND action = 'create'",
             arrayOf(email)
         ).use { c ->
             if (c.moveToFirst() && c.getInt(0) > 0) hasPendingLocalCreates = true

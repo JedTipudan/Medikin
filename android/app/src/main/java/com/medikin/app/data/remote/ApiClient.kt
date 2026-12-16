@@ -305,6 +305,7 @@ class ApiClient(context: Context) {
             val medResp = getJson("/medications")
             if (medResp.optBoolean("success", false)) {
                 val arr = medResp.optJSONArray("data") ?: JSONArray()
+                val pendingDeletes = db.getPendingDeletedMedicationNames(email)
                 val serverActiveNames = mutableSetOf<String>()
                 for (i in 0 until arr.length()) {
                     val m = arr.getJSONObject(i)
@@ -312,6 +313,7 @@ class ApiClient(context: Context) {
                     if (st == "archived") continue
                     val medName = m.optString("name", "").trim()
                     if (medName.isEmpty()) continue
+                    if (pendingDeletes.contains(medName.lowercase())) continue
                     serverActiveNames.add(medName.lowercase())
                     val sPid = m.optInt("patient_id")
                     val localPid = serverPatientIdToLocal[sPid]

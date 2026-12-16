@@ -274,7 +274,7 @@ final class SettingsController
                     $medName = trim((string)($data['medication_name'] ?? $data['name'] ?? ''));
                     if ($medName !== '') {
                         $findStmt = $pdo->prepare(
-                            'SELECT id FROM medications WHERE user_id = :uid AND LOWER(name) = LOWER(:name)'
+                            'SELECT id FROM medications WHERE user_id = :uid AND LOWER(TRIM(name)) = LOWER(TRIM(:name))'
                         );
                         $findStmt->execute([':uid' => $userId, ':name' => $medName]);
                         $ids = $findStmt->fetchAll(\PDO::FETCH_COLUMN);

@@ -747,8 +747,23 @@
 
     let meds = [];
     try {
+      // Flush any pending offline deletes/creates BEFORE pulling fresh medications from server
+      if (navigator.onLine && API.syncPendingOperations) {
+        await API.syncPendingOperations();
+      }
       const res = await API.get('/medications?' + q.toString());
       meds = res.data || [];
+      // Never resurrect a medication still queued for offline deletion
+      const pendingOps = (await DB.getPendingSync()) || [];
+      const pendingDelNames = new Set(
+        pendingOps
+          .filter((op) => op.entity === 'medication' && op.action === 'delete')
+          .map((op) => String((op.payload && (op.payload.medication_name || op.payload.name)) || '').trim().toLowerCase())
+          .filter(Boolean)
+      );
+      if (pendingDelNames.size > 0) {
+        meds = meds.filter((m) => !pendingDelNames.has(String(m.name || '').trim().toLowerCase()));
+      }
       await DB.replaceAll('medications', meds);
     } catch {
       meds = await DB.getAll('medications');
@@ -787,8 +802,26 @@
     tbody.querySelectorAll('[data-del-med]').forEach((b) => {
       b.onclick = async () => {
         if (!confirm('Delete this medication and its schedules?')) return;
-        await API.del('/medications/' + b.dataset.delMed);
-        API.showToast('Medication deleted.', 'success');
+        const medId = b.dataset.delMed;
+        const targetMed = state.medications.find((m) => String(m.id) === String(medId));
+        try {
+          await API.del('/medications/' + medId);
+          API.showToast('Medication deleted.', 'success');
+        } catch {
+          // Offline fallback: remove locally & queue delete sync op so it stays deleted when back online
+          const remaining = (await DB.getAll('medications')).filter((m) => String(m.id) !== String(medId));
+          await DB.replaceAll('medications', remaining);
+          await DB.enqueueSync({
+            entity: 'medication',
+            action: 'delete',
+            payload: {
+              medication_id: Number(medId) || medId,
+              medication_name: targetMed ? targetMed.name : ''
+            }
+          });
+          if (API.updateSyncBadge) API.updateSyncBadge();
+          API.showToast('Deleted offline — will sync when internet returns.', 'info');
+        }
         loadMedsTable();
       };
     });
