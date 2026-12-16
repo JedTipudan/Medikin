@@ -48,7 +48,8 @@ An offline-first medication management and caregiving platform featuring a **PHP
 
 ### Privacy-Protected Administrator Panel
 - Dedicated `/admin` console strictly enforced server-side (`role = 'admin'`).
-- **Privacy by Design:** Administrators manage accounts, roles, aggregate platform metrics, system settings, announcements, encrypted backups, and automatic `system_logs` — **never** private medication names, dosages, schedules, health notes, or password hashes.
+- **Privacy by Design:** Administrators manage accounts (view, activate/deactivate, change role, initiate recovery, and permanently delete non-self members), aggregate platform metrics, system settings, announcements, encrypted backups, and automatic `system_logs` — **never** private medication names, dosages, schedules, health notes, or password hashes.
+- **Google OAuth 2.0 Sign-In:** Pure PHP cURL OpenID Connect integration (`/auth/google` & `/auth/google/callback`) with CSRF `state` verification and automatic starter profile creation.
 - **Announcements & Maintenance Notices:** Published announcements and maintenance banners automatically appear to Web and Android users via `GET /api/v1/announcements/active`.
 
 ---
@@ -110,7 +111,7 @@ MediKin implements **three** core GoF design patterns directly in production cod
 ```text
 MediKin/
 ├── app/
-│   ├── Controllers/         # 11 MVC + REST API controllers + AdminController
+│   ├── Controllers/         # 13 MVC + REST API controllers (incl. AdminController & GoogleAuthController)
 │   ├── Core/                # Database (PDO), Router, Session, Cookie, SystemLogger, Validator
 │   ├── Models/              # 11 core models + Admin/SystemLog/Announcement/Backup models
 │   ├── Patterns/
@@ -133,8 +134,12 @@ MediKin/
 │   ├── manifest.json        # Web app manifest
 │   └── sw.js                # Service Worker for offline shell caching
 ├── android/                 # Native Kotlin Android Gradle project
+├── Dockerfile & .dockerignore # Railway PHP 8.2 + Apache container deployment
+├── guide.html               # Standalone Railway + Google OAuth + Rubric deployment guide
 ├── docs/
 │   ├── design-patterns.md   # Detailed GoF pattern documentation & UML diagrams
+│   ├── MediKin-Postman-Collection.json  # Ready-to-import Postman collection (Railway)
+│   ├── MediKin-Postman-Environment.json # Ready-to-import Postman environment (Railway)
 │   └── RUBRIC-COMPLIANCE.md # Academic feature & security compliance matrix
 ├── scripts/
 │   └── create-admin.php     # CLI script to securely provision an administrator account
@@ -148,10 +153,10 @@ MediKin/
 | Group | Endpoints | Auth |
 |---|---|---|
 | **Health & Notices** | `GET /api/v1/health`, `GET /api/v1/announcements/active` | Public |
-| **Auth** | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me` | Public / Session or Bearer |
+| **Auth & OAuth** | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/auth/logout`, `GET /api/v1/auth/me`, `GET /auth/google`, `GET /auth/google/callback` | Public / Session or Bearer |
 | **Core Care** | `/api/v1/patients`, `/api/v1/medications`, `/api/v1/schedules`, `/api/v1/activities`, `/api/v1/calendar`, `/api/v1/history`, `/api/v1/caregivers`, `/api/v1/inventory`, `/api/v1/dashboard`, `/api/v1/reports` | Session or Bearer |
 | **Settings & Sync** | `GET/PUT /api/v1/settings`, `POST /api/v1/notifications/test`, `GET /api/v1/backup`, `POST /api/v1/restore`, `POST /api/v1/sync` | Session or Bearer |
-| **Admin Panel** | `/api/v1/admin/dashboard`, `/users`, `/logs`, `/logs/export`, `/system-status`, `/settings`, `/announcements`, `/backups` | Strictly `role = 'admin'` |
+| **Admin Panel** | `/api/v1/admin/dashboard`, `/users`, `DELETE /users/{id}`, `/logs`, `/logs/export`, `/system-status`, `/settings`, `/announcements`, `/backups` | Strictly `role = 'admin'` |
 
 ---
 
@@ -217,7 +222,8 @@ Output APK: `android/app/build/outputs/apk/debug/app-debug.apk`
 - **SQL Injection Defense:** 100% PDO prepared statements with `PDO::ATTR_EMULATE_PREPARES => false`.
 - **Web Session & CSRF Protection:** HttpOnly, SameSite cookies, session ID regeneration on login, CSRF token verification on state-changing requests, and `Cache-Control: no-store` on private pages.
 - **Mobile API Auth:** Hashed Bearer tokens in `api_tokens` with offline-safe deferred revocation on sign-out.
-- **Rate Limiting & Audit Trail:** Login rate limiting + centralized server-side `SystemLogger` capturing authentication, administrative, and security events without exposing personal health details.
+- **Dual-Layer Rate Limiting & Audit Trail:** Layer 1 IP-based rate limiting (Registration: 5/15m, Login: 20/15m with trusted-proxy IP validation) + Layer 2 privacy-conscious HMAC account-based progressive cooldowns (5→1m, 10→5m, 15→15m, 20→30m max; never permanent lockout, anti-enumeration constant-time verification) + centralized `SystemLogger`.
+- **Railway Cloud Deployment:** Auto-deploys from GitHub via `Dockerfile` (PHP 8.2 + Apache) connected to Railway MySQL (`medikinapp_db`), with Service Worker `medikin-shell-v2` network-first CSS/JS cache-busting and offline delete sync protection.
 
 ---
 

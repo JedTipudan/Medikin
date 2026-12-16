@@ -88,6 +88,11 @@ if ($mysqlUrl !== '' && medikin_env('DB_HOST') === null && medikin_env('MYSQLHOS
 
 $appUrl = rtrim((string)medikin_env('APP_URL', $defaultAppUrl), '/');
 
+$trustedProxiesRaw = trim((string)medikin_env('TRUSTED_PROXIES', $railwayDomain !== '' ? '10.0.0.0/8,100.64.0.0/10,127.0.0.1,::1' : ''));
+$trustedProxies = $trustedProxiesRaw === ''
+    ? []
+    : array_values(array_filter(array_map('trim', explode(',', $trustedProxiesRaw)), static fn(string $v): bool => $v !== ''));
+
 return [
     'app' => [
         'name' => 'MediKin',
@@ -115,7 +120,22 @@ return [
         'session_lifetime' => (int)medikin_env('SESSION_LIFETIME', 7200),
         'cookie_secure' => filter_var(medikin_env('COOKIE_SECURE', $isHttps), FILTER_VALIDATE_BOOLEAN),
         'api_token_ttl_days' => (int)medikin_env('API_TOKEN_TTL_DAYS', 30),
-        'rate_limit_window' => 300, // 5 minutes
-        'rate_limit_max_auth' => 15,
+        'rate_limit' => [
+            'secret' => (string)medikin_env('RATE_LIMIT_SECRET', hash('sha256', $dbPass . '|' . $appUrl . '|medikin-rl-v2')),
+            'trusted_proxies' => $trustedProxies,
+            'register_ip_max' => (int)medikin_env('RATE_LIMIT_REGISTER_IP_MAX', 5),
+            'register_ip_window' => (int)medikin_env('RATE_LIMIT_REGISTER_IP_WINDOW', 900),
+            'login_ip_max' => (int)medikin_env('RATE_LIMIT_LOGIN_IP_MAX', 20),
+            'login_ip_window' => (int)medikin_env('RATE_LIMIT_LOGIN_IP_WINDOW', 900),
+            'account_observation_window' => (int)medikin_env('RATE_LIMIT_ACCOUNT_WINDOW', 900),
+            'account_cooldown_tiers' => [
+                5  => (int)medikin_env('RATE_LIMIT_COOLDOWN_5', 60),
+                10 => (int)medikin_env('RATE_LIMIT_COOLDOWN_10', 300),
+                15 => (int)medikin_env('RATE_LIMIT_COOLDOWN_15', 900),
+                20 => (int)medikin_env('RATE_LIMIT_COOLDOWN_20', 1800),
+            ],
+            'max_records' => (int)medikin_env('RATE_LIMIT_MAX_RECORDS', 10000),
+            'cleanup_ttl' => (int)medikin_env('RATE_LIMIT_CLEANUP_TTL', 3600),
+        ],
     ],
 ];

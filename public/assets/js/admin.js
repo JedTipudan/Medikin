@@ -119,6 +119,7 @@
     const items = res.data.items || [];
     const pg = res.data.pagination;
 
+    const currentAdminId = window.MEDIKIN && window.MEDIKIN.user ? Number(window.MEDIKIN.user.id) : 0;
     const tbody = document.getElementById('adm-users-tbody');
     tbody.innerHTML = items.map((u) => `
       <tr>
@@ -139,6 +140,7 @@
             ${u.is_active == 1 ? 'Deactivate' : 'Activate'}
           </button>
           <button class="btn btn-secondary btn-sm" data-recover-user="${u.id}">Recovery</button>
+          ${Number(u.id) !== currentAdminId ? `<button class="btn btn-danger btn-sm" data-delete-user="${u.id}" data-user-name="${esc(u.full_name)}">Delete</button>` : ''}
         </td>
       </tr>`).join('') || '<tr><td colspan="6" style="text-align:center;">No users matched.</td></tr>';
 
@@ -190,6 +192,18 @@
         try {
           const r = await API.post(`/admin/users/${b.dataset.recoverUser}/recovery`, {});
           API.showToast(r.message, 'success');
+        } catch (err) { API.showToast(err.message, 'error'); }
+      };
+    });
+
+    tbody.querySelectorAll('[data-delete-user]').forEach((b) => {
+      b.onclick = async () => {
+        const uname = b.dataset.userName || ('User #' + b.dataset.deleteUser);
+        if (!confirm(`Permanently delete member "${uname}" and all of their associated records? This action cannot be undone.`)) return;
+        try {
+          const r = await API.del(`/admin/users/${b.dataset.deleteUser}`);
+          API.showToast((r && r.message) || 'Member account deleted.', 'success');
+          loadUsers();
         } catch (err) { API.showToast(err.message, 'error'); }
       };
     });

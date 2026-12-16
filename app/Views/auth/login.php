@@ -65,10 +65,10 @@ function startCooldownTimer(seconds) {
   function renderTick() {
     const m = String(Math.floor(left / 60)).padStart(2, '0');
     const s = String(left % 60).padStart(2, '0');
-    errBox.innerHTML = '<strong>Rate limit active (HTTP 429):</strong> Too many attempts with an unrecognized account. Try again in <code>' + m + ':' + s + '</code> — or sign in with a registered account.';
+    errBox.innerHTML = '<strong>Too many attempts:</strong> Please wait <code>' + m + ':' + s + '</code> before trying again.';
     errBox.style.display = 'block';
     btn.disabled = true;
-    btn.textContent = 'Locked (' + m + ':' + s + ')';
+    btn.textContent = 'Wait (' + m + ':' + s + ')';
   }
   renderTick();
   rateLimitTimer = setInterval(() => {
@@ -119,17 +119,12 @@ document.getElementById('login-form').addEventListener('submit', async (e) => {
     });
     const data = await res.json();
     if (res.status === 429) {
-      const rl = (data.errors && data.errors.rate_limit) || {};
-      startCooldownTimer(rl.retry_after_seconds || 300);
+      const retrySec = (data.errors && data.errors.retry_after_seconds) || Number(res.headers.get('Retry-After')) || 60;
+      startCooldownTimer(retrySec);
       return;
     }
     if (!res.ok || !data.success) {
-      const rl = (data.errors && data.errors.rate_limit) || null;
-      let msg = data.message || 'Sign in failed.';
-      if (rl && rl.policy === 'active' && typeof rl.remaining === 'number') {
-        msg += ' (' + rl.remaining + ' of ' + rl.limit + ' attempts remaining before temporary cooldown)';
-      }
-      throw new Error(msg);
+      throw new Error(data.message || 'Sign in failed.');
     }
     const dest = (data.data && data.data.user && data.data.user.role === 'admin') ? '/admin' : '/dashboard';
     window.location.href = window.MEDIKIN.baseUrl + dest;

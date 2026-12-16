@@ -8,7 +8,7 @@
   "variable": [
     {
       "key": "baseUrl",
-      "value": "https://medikinapp.alwaysdata.net/api/v1"
+      "value": "https://medikin-production.up.railway.app/api/v1"
     },
     {
       "key": "token",

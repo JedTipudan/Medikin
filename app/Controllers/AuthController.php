@@ -14,6 +14,9 @@ use App\Models\User;
 
 final class AuthController
 {
+    // Precomputed dummy bcrypt hash for constant-time verification when an account does not exist
+    private const DUMMY_PASSWORD_HASH = '$2y$10$usesomesillystringfore7hnbRJHxXVLeakoG8K30oukPsA.ztMG';
+
     private User $users;
     private array $securityConfig;
 
@@ -23,11 +26,40 @@ final class AuthController
         $this->securityConfig = $securityConfig;
     }
 
+    private function rateLimitConfig(): array
+    {
+        return is_array($this->securityConfig['rate_limit'] ?? null)
+            ? $this->securityConfig['rate_limit']
+            : [];
+    }
+
     public function register(array $req): void
     {
-        $ip = RateLimiter::clientIp();
-        if (!RateLimiter::check('register', $ip, 10, 300)) {
-            Response::error('Too many registration attempts. Please try again later.', 429);
+        $rlCfg = $this->rateLimitConfig();
+        $ip = RateLimiter::clientIp((array)($rlCfg['trusted_proxies'] ?? []));
+        $regMax = (int)($rlCfg['register_ip_max'] ?? 5);
+        $regWin = (int)($rlCfg['register_ip_window'] ?? 900);
+
+        // Layer 1: IP-based rate limit applied before validation/hashing (counts all attempts including duplicate emails)
+        $ipLimit = RateLimiter::consumeIpLimit('register', $ip, $regMax, $regWin, $rlCfg);
+        RateLimiter::sendHeaders($ipLimit, true);
+        if (!$ipLimit['allowed']) {
+            SystemLogger::log(
+                'register_rate_limited',
+                'security',
+                'Excessive registration attempts blocked by IP rate limiter',
+                'warning',
+                null,
+                'guest',
+                'auth',
+                null,
+                ['layer' => 'ip', 'retry_after_seconds' => $ipLimit['retry_after_seconds']]
+            );
+            Response::error(
+                'Too many registration attempts from this network. Please wait before trying again.',
+                429,
+                ['retry_after_seconds' => $ipLimit['retry_after_seconds']]
+            );
         }
 
         $body = $req['body'];
@@ -172,102 +204,119 @@ final class AuthController
 
     public function login(array $req): void
     {
+        // 1-2. Receive and validate request structure
         $body = $req['body'];
-        $identifier = strtolower(trim((string)($body['email'] ?? $body['username'] ?? $body['identifier'] ?? '')));
-        $ip = RateLimiter::clientIp();
+        $rawIdentifier = (string)($body['email'] ?? $body['username'] ?? $body['identifier'] ?? '');
+        $password = (string)($body['password'] ?? '');
 
-        if ($identifier === '' || empty($body['password'])) {
+        if (trim($rawIdentifier) === '' || $password === '') {
             Response::error('Email or username and password are required.', 422);
         }
 
-        $user = $this->users->findByIdentifier($identifier);
+        $rlCfg = $this->rateLimitConfig();
 
-        // Adaptive Rate Limiting Policy:
-        // - Unknown / non-existent email or username -> STRICT IP rate limit ACTIVE (5 attempts / 5 min)
-        // - Existing registered account              -> Rate limit DEACTIVATED (never blocks valid users)
-        if (!$user) {
-            $unknownLimit = 5;
-            $windowSec = (int)($this->securityConfig['rate_limit_window'] ?? 300);
-            $rl = RateLimiter::hit('login_unknown_account', $ip, $unknownLimit, $windowSec);
-            RateLimiter::sendHeaders($rl, 'unknown-account-throttle');
+        // 3. Identify trusted client IP (only trusts forwarding headers from configured trusted proxies)
+        $ip = RateLimiter::clientIp((array)($rlCfg['trusted_proxies'] ?? []));
 
-            if (!$rl['allowed']) {
-                SystemLogger::log(
-                    'login_rate_limited',
-                    'security',
-                    'Blocked repeated login attempts with non-existent account(s)',
-                    'warning',
-                    null,
-                    'guest',
-                    'auth',
-                    null,
-                    ['policy' => 'unknown-account-throttle', 'attempts' => $rl['attempts'], 'retry_after_seconds' => $rl['retry_after_seconds']]
-                );
-                Response::error(
-                    'Too many attempts with unrecognized account credentials. Please wait before trying again.',
-                    429,
-                    [
-                        'rate_limit' => [
-                            'policy'              => 'active',
-                            'limit'               => $rl['limit'],
-                            'remaining'           => 0,
-                            'retry_after_seconds' => $rl['retry_after_seconds'],
-                            'reset_at'            => $rl['reset_at'],
-                        ],
-                    ]
-                );
-            }
+        // 4. Layer 1: IP-based login rate limit (counts ALL attempts before expensive auth processing)
+        $loginIpMax = (int)($rlCfg['login_ip_max'] ?? 20);
+        $loginIpWin = (int)($rlCfg['login_ip_window'] ?? 900);
+        $ipStatus = RateLimiter::consumeIpLimit('login', $ip, $loginIpMax, $loginIpWin, $rlCfg);
+        RateLimiter::sendHeaders($ipStatus, true);
 
+        if (!$ipStatus['allowed']) {
             SystemLogger::log(
-                'failed_login',
-                'authentication',
-                'Failed login attempt for unrecognized account',
+                'login_ip_rate_limited',
+                'security',
+                'IP-based login rate limit exceeded',
                 'warning',
                 null,
                 'guest',
                 'auth',
                 null,
-                ['remaining_attempts' => $rl['remaining']]
+                ['layer' => 'ip', 'retry_after_seconds' => $ipStatus['retry_after_seconds']]
             );
             Response::error(
-                'Invalid email/username or password.',
-                401,
-                [
-                    'rate_limit' => [
-                        'policy'    => 'active',
-                        'limit'     => $rl['limit'],
-                        'remaining' => $rl['remaining'],
-                        'reset_at'  => $rl['reset_at'],
-                    ],
-                ]
+                'Too many login attempts. Please wait before trying again.',
+                429,
+                ['retry_after_seconds' => $ipStatus['retry_after_seconds']]
             );
         }
 
-        // Existing registered account: rate limit is deactivated
-        if (!headers_sent()) {
-            header('X-RateLimit-Policy: bypassed-registered-account');
+        // 5-7. Normalize identifier & check Layer 2 account-based progressive cooldown (registered & unregistered alike)
+        $identifier = RateLimiter::normalizeIdentifier($rawIdentifier);
+        $cooldown = RateLimiter::checkAccountCooldown($identifier, $rlCfg);
+
+        if (!$cooldown['allowed']) {
+            RateLimiter::sendHeaders($cooldown, false);
+            SystemLogger::log(
+                'login_account_cooldown',
+                'security',
+                'Login attempt blocked during active progressive cooldown',
+                'warning',
+                null,
+                'guest',
+                'auth',
+                null,
+                ['layer' => 'account', 'retry_after_seconds' => $cooldown['retry_after_seconds']]
+            );
+            Response::error(
+                'Too many failed login attempts. Please wait before trying again.',
+                429,
+                ['retry_after_seconds' => $cooldown['retry_after_seconds']]
+            );
         }
 
-        if (!password_verify((string)$body['password'], (string)$user['password_hash'])) {
+        // 8. Perform authentication with constant-time dummy verification on missing user (prevents timing enumeration)
+        $user = $this->users->findByIdentifier($identifier);
+        $hashToVerify = $user ? (string)$user['password_hash'] : self::DUMMY_PASSWORD_HASH;
+        $passwordValid = password_verify($password, $hashToVerify);
+
+        // 9. On failure: record Layer 2 failure for BOTH registered and unregistered identifiers; return identical 401
+        if (!$user || !$passwordValid) {
+            $failState = RateLimiter::recordAccountFailure($identifier, $rlCfg);
             SystemLogger::log(
                 'failed_login',
                 'authentication',
-                'Failed login attempt (wrong password)',
+                'Failed login attempt',
                 'warning',
-                (int)$user['id'],
-                (string)$user['role'],
+                $user ? (int)$user['id'] : null,
+                $user ? (string)$user['role'] : 'guest',
                 'auth',
-                (int)$user['id']
+                $user ? (int)$user['id'] : null,
+                ['failure_count' => $failState['attempts'], 'cooldown_triggered' => $failState['cooldown_triggered']]
             );
+
+            if (!empty($failState['cooldown_triggered'])) {
+                RateLimiter::sendHeaders($failState, false);
+                SystemLogger::log(
+                    'login_account_cooldown',
+                    'security',
+                    'Progressive account cooldown triggered after repeated failed logins',
+                    'warning',
+                    $user ? (int)$user['id'] : null,
+                    $user ? (string)$user['role'] : 'guest',
+                    'auth',
+                    $user ? (int)$user['id'] : null,
+                    ['layer' => 'account', 'cooldown_seconds' => $failState['cooldown_seconds'], 'failure_count' => $failState['attempts']]
+                );
+                Response::error(
+                    'Too many failed login attempts. Please wait before trying again.',
+                    429,
+                    ['retry_after_seconds' => $failState['retry_after_seconds']]
+                );
+            }
+
             Response::error('Invalid email/username or password.', 401);
         }
+
         if ((int)$user['is_active'] !== 1) {
             SystemLogger::log('disabled_account_login', 'authentication', 'Login blocked for deactivated account', 'warning', (int)$user['id'], (string)$user['role'], 'user', (int)$user['id']);
             Response::error('This account is disabled.', 403);
         }
 
-        RateLimiter::clear('login_unknown_account', $ip);
-        RateLimiter::clear('login', $ip . '|' . $identifier);
+        // 10. On success: reset Layer 2 account failed-login state (Layer 1 IP counter remains intact as designed)
+        RateLimiter::clearAccountFailures($identifier, $rlCfg);
         $this->users->updateLastLogin((int)$user['id']);
 
         $safeUser = [
