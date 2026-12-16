@@ -816,7 +816,7 @@
           const schedPat = document.getElementById('med-sched-pattern').value;
           const times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
           const offlinePayload = Object.assign({}, payload, { schedule_time: times[0] || '' });
-          await DB.enqueueSync({ entity: 'medication', action: 'create', payload: offlinePayload });
+          await DB.enqueueSync('medication', 'create', offlinePayload);
           const existingMeds = await DB.getAll('medications');
           existingMeds.unshift(Object.assign({ id: 'offline-' + Date.now(), patient_name: 'Offline' }, offlinePayload));
           await DB.replaceAll('medications', existingMeds);
@@ -859,7 +859,7 @@
       const res = await API.get('/medications?' + q.toString());
       meds = res.data || [];
       // Never resurrect a medication still queued for offline deletion
-      const pendingOps = (await DB.getPendingSync()) || [];
+      const pendingOps = (await DB.getAll('syncQueue')) || [];
       const pendingDelNames = new Set(
         pendingOps
           .filter((op) => op.entity === 'medication' && op.action === 'delete')
@@ -916,13 +916,9 @@
           // Offline fallback: remove locally & queue delete sync op so it stays deleted when back online
           const remaining = (await DB.getAll('medications')).filter((m) => String(m.id) !== String(medId));
           await DB.replaceAll('medications', remaining);
-          await DB.enqueueSync({
-            entity: 'medication',
-            action: 'delete',
-            payload: {
-              medication_id: Number(medId) || medId,
-              medication_name: targetMed ? targetMed.name : ''
-            }
+          await DB.enqueueSync('medication', 'delete', {
+            medication_id: Number(medId) || medId,
+            medication_name: targetMed ? targetMed.name : ''
           });
           if (API.updateSyncBadge) API.updateSyncBadge();
           API.showToast('Deleted offline — will sync when internet returns.', 'info');
