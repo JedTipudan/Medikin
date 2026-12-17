@@ -10,6 +10,7 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.Gravity
+import android.view.View
 import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
@@ -142,25 +143,70 @@ class AddMedicationActivity : AppCompatActivity() {
         cardA.addView(unitEt)
         content.addView(cardA)
 
-        // SECTION B: Medication Schedule (Digital Time Picker — No Typing Needed)
+        // SECTION B: Medication Schedule (Pattern + Weekdays + Multi-Time Editable Digital Picker)
         content.addView(sectionHeader("SECTION 2", "MEDICATION SCHEDULE"))
         val cardB = cardBox()
+        var selectedPattern = "once_daily" // once_daily | multiple_daily | weekdays
+        val selectedWeekdays = mutableSetOf(1, 2, 3, 4, 5) // Mon..Fri default
+        val dayLabels = listOf("Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat")
+        val timeSlots = mutableListOf(8 to 0)
+        var activeSlotIdx = 0
         var selectedHour24 = 8
         var selectedMinute = 0
 
-        fun formatted24h(): String = String.format(Locale.US, "%02d:%02d", selectedHour24, selectedMinute)
-        fun formatted12h(): String {
+        fun fmt24(h: Int, m: Int): String = String.format(Locale.US, "%02d:%02d", h, m)
+        fun fmt12(h: Int, m: Int): String {
             val h12 = when {
-                selectedHour24 == 0 -> 12
-                selectedHour24 > 12 -> selectedHour24 - 12
-                else -> selectedHour24
+                h == 0 -> 12
+                h > 12 -> h - 12
+                else -> h
             }
-            val ampm = if (selectedHour24 < 12) "AM" else "PM"
-            return String.format(Locale.US, "%d:%02d %s", h12, selectedMinute, ampm)
+            val ampm = if (h < 12) "AM" else "PM"
+            return String.format(Locale.US, "%d:%02d %s", h12, m, ampm)
+        }
+        fun formatted24h(): String = timeSlots.joinToString(",") { fmt24(it.first, it.second) }
+        fun formatted12h(): String = timeSlots.joinToString(" & ") { fmt12(it.first, it.second) }
+
+        val patternSpinner = Spinner(this).apply {
+            adapter = ArrayAdapter(
+                context,
+                android.R.layout.simple_spinner_dropdown_item,
+                listOf("Once daily (1 time only)", "Multiple times daily (2x / 3x)", "Selected weekdays")
+            )
+            setBackgroundResource(R.drawable.bg_input)
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+        }
+
+        val weekdaysContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+        }
+        weekdaysContainer.addView(fieldLabel("Select Days of the Week"))
+        val weekdayRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        val weekdayBtns = mutableListOf<TextView>()
+
+        val editingHintTv = TextView(this).apply {
+            textSize = 12f; setTypeface(null, Typeface.BOLD)
+            setTextColor(ContextCompat.getColor(context, R.color.mk_teal))
+            setPadding(0, 0, 0, dp(6))
+        }
+        val chipsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(4); bottomMargin = dp(6) }
+        }
+        val addTimeBtn = TextView(this).apply {
+            text = "+ Add another time"; textSize = 12.5f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(context, R.color.mk_teal))
+            setBackgroundResource(R.drawable.bg_nav_pill)
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(8) }
         }
 
         val liveSchedTv = TextView(this).apply {
-            text = "Every day at 8:00 AM"
+            text = "Once daily at 8:00 AM"
             textSize = 14f; setTypeface(null, Typeface.BOLD)
             setTextColor(ContextCompat.getColor(context, R.color.mk_teal))
             setBackgroundResource(R.drawable.bg_card_selected)
@@ -193,6 +239,28 @@ class AddMedicationActivity : AppCompatActivity() {
         }
 
         fun refreshPreview() {
+            val allowMulti = (selectedPattern == "multiple_daily" || selectedPattern == "weekdays")
+            if (!allowMulti && timeSlots.size > 1) {
+                val first = timeSlots[0]
+                timeSlots.clear()
+                timeSlots.add(first)
+                activeSlotIdx = 0
+                selectedHour24 = first.first
+                selectedMinute = first.second
+            }
+            if (activeSlotIdx >= timeSlots.size) activeSlotIdx = timeSlots.lastIndex
+            if (activeSlotIdx < 0) activeSlotIdx = 0
+            timeSlots[activeSlotIdx] = selectedHour24 to selectedMinute
+
+            weekdaysContainer.visibility = if (selectedPattern == "weekdays") View.VISIBLE else View.GONE
+            addTimeBtn.visibility = if (allowMulti) View.VISIBLE else View.GONE
+
+            weekdayBtns.forEachIndexed { d, btn ->
+                val active = selectedWeekdays.contains(d)
+                btn.setBackgroundResource(if (active) R.drawable.bg_pill_add else R.drawable.bg_nav_pill)
+                btn.setTextColor(if (active) Color.WHITE else ContextCompat.getColor(this, R.color.mk_teal))
+            }
+
             val h12 = when {
                 selectedHour24 == 0 -> 12
                 selectedHour24 > 12 -> selectedHour24 - 12
@@ -206,6 +274,51 @@ class AddMedicationActivity : AppCompatActivity() {
             pmBtn.setBackgroundResource(if (!isAm) R.drawable.bg_pill_add else R.drawable.bg_nav_pill)
             pmBtn.setTextColor(if (!isAm) Color.WHITE else ContextCompat.getColor(this, R.color.mk_teal))
 
+            editingHintTv.text = if (timeSlots.size > 1) {
+                "Editing Dose #${activeSlotIdx + 1} (tap any chip to edit)"
+            } else if (selectedPattern == "once_daily") {
+                "1 time only (Once daily)"
+            } else {
+                "Tap '+ Add another time' for multiple doses"
+            }
+
+            chipsRow.removeAllViews()
+            timeSlots.forEachIndexed { idx, slot ->
+                val isSel = idx == activeSlotIdx
+                val chip = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+                    setBackgroundResource(if (isSel) R.drawable.bg_pill_add else R.drawable.bg_nav_pill)
+                    setPadding(dp(10), dp(6), dp(10), dp(6))
+                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) }
+                    setOnClickListener {
+                        activeSlotIdx = idx
+                        selectedHour24 = slot.first
+                        selectedMinute = slot.second
+                        refreshPreview()
+                    }
+                }
+                chip.addView(TextView(this).apply {
+                    text = "#${idx + 1} ${fmt12(slot.first, slot.second)}"
+                    textSize = 12f; setTypeface(null, Typeface.BOLD)
+                    setTextColor(if (isSel) Color.WHITE else ContextCompat.getColor(context, R.color.mk_teal))
+                })
+                if (timeSlots.size > 1) {
+                    chip.addView(TextView(this).apply {
+                        text = "  ×"; textSize = 13f; setTypeface(null, Typeface.BOLD)
+                        setTextColor(if (isSel) Color.WHITE else ContextCompat.getColor(context, R.color.mk_red))
+                        setOnClickListener {
+                            timeSlots.removeAt(idx)
+                            if (timeSlots.isEmpty()) timeSlots.add(8 to 0)
+                            activeSlotIdx = idx.coerceAtMost(timeSlots.lastIndex)
+                            selectedHour24 = timeSlots[activeSlotIdx].first
+                            selectedMinute = timeSlots[activeSlotIdx].second
+                            refreshPreview()
+                        }
+                    })
+                }
+                chipsRow.addView(chip)
+            }
+
             val mName = nameEt.text.toString().trim().ifEmpty { "Not entered yet" }
             val str = strengthEt.text.toString().trim()
             val dos = dosageEt.text.toString().trim().ifEmpty { "1" }
@@ -213,8 +326,61 @@ class AddMedicationActivity : AppCompatActivity() {
             val tm12 = formatted12h()
             val pat = activePatients.getOrNull(patSpinner.selectedItemPosition)?.fullName ?: api.userName
             val remLbl = if (selectedReminderMode == "persistent_alarm") "Persistent Alarm" else "Normal Reminder"
-            liveSchedTv.text = "Every day at $tm12"
-            previewSummaryTv.text = "Medication: $mName ${str}\nDosage: $dos $unit\nSchedule: Every day at $tm12\nReminder: $remLbl\nProfile: $pat"
+            val schedSummary = when (selectedPattern) {
+                "weekdays" -> {
+                    val dText = selectedWeekdays.sorted().map { dayLabels[it] }.joinToString(", ")
+                    "$dText at $tm12"
+                }
+                "multiple_daily" -> "Every day (${timeSlots.size}x daily) at $tm12"
+                else -> "Once daily at $tm12"
+            }
+            liveSchedTv.text = schedSummary
+            previewSummaryTv.text = "Medication: $mName ${str}\nDosage: $dos $unit\nSchedule: $schedSummary\nReminder: $remLbl\nProfile: $pat"
+        }
+
+        dayLabels.forEachIndexed { d, lbl ->
+            val btn = TextView(this).apply {
+                text = lbl; textSize = 11f; setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER
+                setPadding(dp(4), dp(8), dp(4), dp(8))
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { setMargins(dp(2), 0, dp(2), 0) }
+                setOnClickListener {
+                    if (selectedWeekdays.contains(d)) {
+                        if (selectedWeekdays.size > 1) selectedWeekdays.remove(d)
+                        else Toast.makeText(context, "Keep at least 1 weekday selected.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        selectedWeekdays.add(d)
+                    }
+                    refreshPreview()
+                }
+            }
+            weekdayBtns.add(btn)
+            weekdayRow.addView(btn)
+        }
+        weekdaysContainer.addView(weekdayRow)
+
+        patternSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
+                selectedPattern = when (pos) {
+                    1 -> "multiple_daily"
+                    2 -> "weekdays"
+                    else -> "once_daily"
+                }
+                if (selectedPattern == "multiple_daily" && timeSlots.size < 2) {
+                    timeSlots.add(20 to 0)
+                    activeSlotIdx = timeSlots.lastIndex
+                    selectedHour24 = 20; selectedMinute = 0
+                }
+                refreshPreview()
+            }
+            override fun onNothingSelected(p: AdapterView<*>?) {}
+        }
+
+        addTimeBtn.setOnClickListener {
+            val nextH = (selectedHour24 + 4) % 24
+            timeSlots.add(nextH to selectedMinute)
+            activeSlotIdx = timeSlots.lastIndex
+            selectedHour24 = nextH
+            refreshPreview()
         }
 
         fun openNativeClockPicker() {
@@ -314,8 +480,14 @@ class AddMedicationActivity : AppCompatActivity() {
                 setOnClickListener { selectedHour24 = hm.first; selectedMinute = hm.second; refreshPreview() }
             })
         }
+        cardB.addView(fieldLabel("Schedule Pattern"))
+        cardB.addView(patternSpinner)
+        cardB.addView(weekdaysContainer)
         cardB.addView(fieldLabel("Scheduled Time *"))
+        cardB.addView(editingHintTv)
         cardB.addView(digitalClockRow)
+        cardB.addView(chipsRow)
+        cardB.addView(addTimeBtn)
         cardB.addView(clockPickerHint)
         cardB.addView(presetRow)
         cardB.addView(liveSchedTv)
@@ -439,7 +611,9 @@ class AddMedicationActivity : AppCompatActivity() {
                     scheduleTime = timeStr,
                     initialStock = stockEt.text.toString().toDoubleOrNull() ?: 30.0,
                     reminderMode = selectedReminderMode,
-                    accountEmail = acctEmail
+                    accountEmail = acctEmail,
+                    repeatPattern = selectedPattern,
+                    selectedWeekdays = if (selectedPattern == "weekdays") selectedWeekdays.sorted() else emptyList()
                 )
                 notifier.scheduleDailyReminder(medId.toInt(), medName, patient.fullName, timeStr, selectedReminderMode)
                 // Immediately push to server in background when online (stays queued if offline)

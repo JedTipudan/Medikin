@@ -1393,13 +1393,20 @@ html, body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 999px;
-  background: var(--mk-teal-soft);
-  border: 1px solid var(--mk-teal-border);
-  color: var(--mk-teal);
+  background: var(--mk-surface-muted);
+  border: 1.5px solid var(--mk-border);
+  color: var(--mk-text);
   font-size: 12.5px;
   font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.dc-time-chip.active {
+  background: var(--mk-teal);
+  border-color: var(--mk-teal);
+  color: #FFFFFF;
 }
 .dc-time-chip button {
   border: none;
@@ -1409,4 +1416,25 @@ html, body {
   cursor: pointer;
   padding: 0 2px;
   line-height: 1;
+}
+.weekday-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.weekday-pill {
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--mk-border);
+  background: var(--mk-surface-muted);
+  color: var(--mk-text-secondary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.weekday-pill.active {
+  background: var(--mk-teal);
+  border-color: var(--mk-teal);
+  color: #FFFFFF;
 }

@@ -144,8 +144,32 @@
             <input class="form-control" type="date" id="med-sched-start">
           </div>
         </div>
+        <div class="form-group" id="med-weekdays-wrap" style="display:none;">
+          <label class="form-label">Select Days of the Week (only these days will be marked on Calendar)</label>
+          <div class="weekday-pills" id="med-weekday-pills">
+            <button type="button" class="weekday-pill" data-day="0">Sun</button>
+            <button type="button" class="weekday-pill active" data-day="1">Mon</button>
+            <button type="button" class="weekday-pill active" data-day="2">Tue</button>
+            <button type="button" class="weekday-pill active" data-day="3">Wed</button>
+            <button type="button" class="weekday-pill active" data-day="4">Thu</button>
+            <button type="button" class="weekday-pill active" data-day="5">Fri</button>
+            <button type="button" class="weekday-pill" data-day="6">Sat</button>
+          </div>
+        </div>
+        <div class="form-group" id="med-interval-wrap" style="display:none;">
+          <label class="form-label" for="med-interval-hours">Repeat Every (Hours)</label>
+          <select class="form-select" id="med-interval-hours">
+            <option value="4">Every 4 hours</option>
+            <option value="6">Every 6 hours</option>
+            <option value="8" selected>Every 8 hours</option>
+            <option value="12">Every 12 hours</option>
+          </select>
+        </div>
         <div class="form-group" id="med-sched-times-wrap">
-          <label class="form-label">Scheduled Time (Digital 12-Hour Picker)</label>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;">
+            <label class="form-label" style="margin:0;" id="med-sched-times-label">Scheduled Time (Digital 12-Hour Picker)</label>
+            <span id="dc-editing-hint" style="font-size:11.5px;font-weight:700;color:var(--mk-teal);"></span>
+          </div>
           <input type="hidden" id="med-sched-times" value="08:00">
 
           <!-- Digital 12-Hour Clock Picker (matches Mobile Android AddMedicationActivity) -->
@@ -169,15 +193,15 @@
 
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:8px;">
             <div id="med-time-chips" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"></div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btn-dc-add-time" style="white-space:nowrap;">+ Add another time</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btn-dc-add-time" style="white-space:nowrap;display:none;">+ Add another time</button>
           </div>
 
           <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;">
             <button type="button" class="btn btn-soft btn-sm med-time-rel" data-add-min="1">In 1 min</button>
             <button type="button" class="btn btn-soft btn-sm med-time-rel" data-add-min="2">In 2 min</button>
             <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00">Morning (8:00 AM)</button>
-            <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00, 20:00">Morning &amp; Evening</button>
-            <button type="button" class="btn btn-soft btn-sm med-time-preset" data-times="08:00, 14:00, 20:00">3x Daily</button>
+            <button type="button" class="btn btn-soft btn-sm med-time-preset med-multi-preset" data-times="08:00, 20:00">Twice Daily (8 AM &amp; 8 PM)</button>
+            <button type="button" class="btn btn-soft btn-sm med-time-preset med-multi-preset" data-times="08:00, 14:00, 20:00">3x Daily</button>
           </div>
         </div>
         <div class="card" style="background:var(--mk-teal-soft);border-color:var(--mk-teal-border);padding:12px 14px;margin-top:10px;">

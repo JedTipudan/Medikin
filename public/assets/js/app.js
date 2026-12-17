@@ -579,16 +579,49 @@
     'Step 4 of 4 — Additional Info & Preview'
   ];
 
+  const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function getSelectedWeekdays() {
+    const days = [];
+    document.querySelectorAll('#med-weekday-pills .weekday-pill.active').forEach((b) => {
+      days.push(parseInt(b.dataset.day, 10));
+    });
+    return days.sort((a, b) => a - b);
+  }
+
   function updateWizardLiveSchedule() {
     const pat = document.getElementById('med-sched-pattern').value;
     const timesWrap = document.getElementById('med-sched-times-wrap');
+    const wkWrap = document.getElementById('med-weekdays-wrap');
+    const intWrap = document.getElementById('med-interval-wrap');
+    const addBtn = document.getElementById('btn-dc-add-time');
     const summary = document.getElementById('med-sched-live-summary');
+
     if (timesWrap) timesWrap.style.display = (pat === 'prn' || pat === 'none') ? 'none' : 'block';
+    if (wkWrap) wkWrap.style.display = pat === 'weekdays' ? 'block' : 'none';
+    if (intWrap) intWrap.style.display = pat === 'interval_hours' ? 'block' : 'none';
+    // Only allow adding multiple times when pattern is multiple_daily or weekdays
+    const allowMulti = (pat === 'multiple_daily' || pat === 'weekdays');
+    if (addBtn) addBtn.style.display = allowMulti ? 'inline-flex' : 'none';
+
     const rawTimes = (document.getElementById('med-sched-times').value || '').split(',').map((t) => t.trim()).filter(Boolean);
     const fmtTimes = rawTimes.map(formatTime).join(' and ');
-    if (pat === 'prn') summary.textContent = 'As needed (PRN — never marked missed)';
-    else if (pat === 'none') summary.textContent = 'No schedule configured yet';
-    else summary.textContent = `Every day (${pat.replace('_', ' ')}) at ${fmtTimes || '8:00 AM'}`;
+
+    if (pat === 'prn') {
+      summary.textContent = 'As needed (PRN — never marked missed)';
+    } else if (pat === 'none') {
+      summary.textContent = 'No schedule configured yet';
+    } else if (pat === 'weekdays') {
+      const days = getSelectedWeekdays();
+      const dayLbl = days.length ? days.map((d) => DAY_NAMES[d]).join(', ') : 'Mon–Fri';
+      summary.textContent = `${dayLbl} at ${fmtTimes || '8:00 AM'}`;
+    } else if (pat === 'interval_hours') {
+      const hrs = document.getElementById('med-interval-hours') ? document.getElementById('med-interval-hours').value : '8';
+      summary.textContent = `Every ${hrs} hours starting at ${fmtTimes || '8:00 AM'}`;
+    } else if (pat === 'once_daily') {
+      summary.textContent = `Once daily at ${fmtTimes || '8:00 AM'}`;
+    } else {
+      summary.textContent = `Every day (${rawTimes.length}x daily) at ${fmtTimes || '8:00 AM'}`;
+    }
   }
 
   function renderWizardStep() {
@@ -624,51 +657,75 @@
     if (modeEl) modeEl.onchange = () => loadMedsTable();
     document.getElementById('btn-open-med-modal').onclick = () => openMedModal(null);
 
-    // Digital 12-Hour Time Picker Controller (mirrors Android AddMedicationActivity)
+    // Digital 12-Hour Time Picker Controller (supports clickable editable chips + pattern rules)
     let dcHour24 = 8;
     let dcMin = 0;
     let dcTimes = ['08:00'];
+    let dcActiveIdx = 0;
 
     function dcFormat24(h, m) {
       return String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
     }
+    function dcSelectIndex(idx) {
+      dcActiveIdx = Math.max(0, Math.min(idx, dcTimes.length - 1));
+      const parts = (dcTimes[dcActiveIdx] || '08:00').split(':');
+      dcHour24 = parseInt(parts[0], 10);
+      if (Number.isNaN(dcHour24)) dcHour24 = 8;
+      dcMin = parseInt(parts[1], 10) || 0;
+      dcSyncUI();
+    }
     function dcSyncUI() {
+      const pat = document.getElementById('med-sched-pattern').value;
+      const allowMulti = (pat === 'multiple_daily' || pat === 'weekdays');
+      if (!allowMulti && dcTimes.length > 1) {
+        dcTimes = [dcTimes[0]];
+        dcActiveIdx = 0;
+      }
+      if (dcActiveIdx >= dcTimes.length) dcActiveIdx = dcTimes.length - 1;
+      if (dcActiveIdx < 0) dcActiveIdx = 0;
+
+      const cur24 = dcFormat24(dcHour24, dcMin);
+      dcTimes[dcActiveIdx] = cur24;
+
       const h12 = dcHour24 === 0 ? 12 : (dcHour24 > 12 ? dcHour24 - 12 : dcHour24);
       const isAm = dcHour24 < 12;
       const hEl = document.getElementById('dc-hour-val');
       const mEl = document.getElementById('dc-min-val');
       const amEl = document.getElementById('dc-am-btn');
       const pmEl = document.getElementById('dc-pm-btn');
+      const hintEl = document.getElementById('dc-editing-hint');
       if (hEl) hEl.textContent = String(h12).padStart(2, '0');
       if (mEl) mEl.textContent = String(dcMin).padStart(2, '0');
       if (amEl) amEl.classList.toggle('active', isAm);
       if (pmEl) pmEl.classList.toggle('active', !isAm);
-
-      const cur24 = dcFormat24(dcHour24, dcMin);
-      if (dcTimes.length <= 1) {
-        dcTimes = [cur24];
-      } else {
-        dcTimes[dcTimes.length - 1] = cur24;
+      if (hintEl) {
+        hintEl.textContent = dcTimes.length > 1
+          ? `Editing Dose #${dcActiveIdx + 1} (tap any chip to edit)`
+          : (pat === 'once_daily' ? '1 time only (Once daily)' : '');
       }
+
       document.getElementById('med-sched-times').value = dcTimes.join(', ');
 
       const chipsEl = document.getElementById('med-time-chips');
       if (chipsEl) {
         chipsEl.innerHTML = dcTimes.map((t, idx) => `
-          <span class="dc-time-chip">
-            ${esc(formatTime(t))}
+          <span class="dc-time-chip ${idx === dcActiveIdx ? 'active' : ''}" data-edit-time="${idx}" title="Click to edit this time">
+            <span>#${idx + 1} ${esc(formatTime(t))}</span>
             ${dcTimes.length > 1 ? `<button type="button" data-rm-time="${idx}" aria-label="Remove time">&times;</button>` : ''}
           </span>`).join('');
+        chipsEl.querySelectorAll('[data-edit-time]').forEach((chip) => {
+          chip.onclick = (ev) => {
+            if (ev.target.matches('[data-rm-time]')) return;
+            dcSelectIndex(Number(chip.dataset.editTime));
+          };
+        });
         chipsEl.querySelectorAll('[data-rm-time]').forEach((rb) => {
-          rb.onclick = () => {
+          rb.onclick = (ev) => {
+            ev.stopPropagation();
             const i = Number(rb.dataset.rmTime);
             dcTimes.splice(i, 1);
             if (dcTimes.length === 0) dcTimes = ['08:00'];
-            const last = dcTimes[dcTimes.length - 1].split(':');
-            dcHour24 = parseInt(last[0], 10) || 8;
-            dcMin = parseInt(last[1], 10) || 0;
-            if (dcTimes.length === 1) document.getElementById('med-sched-pattern').value = 'once_daily';
-            dcSyncUI();
+            dcSelectIndex(Math.min(i, dcTimes.length - 1));
           };
         });
       }
@@ -678,11 +735,7 @@
     function dcLoadTimes(list) {
       const clean = list.map((t) => t.trim()).filter(Boolean);
       dcTimes = clean.length ? clean : ['08:00'];
-      const last = dcTimes[dcTimes.length - 1].split(':');
-      dcHour24 = parseInt(last[0], 10);
-      if (Number.isNaN(dcHour24)) dcHour24 = 8;
-      dcMin = parseInt(last[1], 10) || 0;
-      dcSyncUI();
+      dcSelectIndex(dcTimes.length - 1);
     }
 
     const dcHourUp = document.getElementById('dc-hour-up');
@@ -708,18 +761,51 @@
     if (dcAmBtn) dcAmBtn.onclick = () => { if (dcHour24 >= 12) { dcHour24 -= 12; dcSyncUI(); } };
     if (dcPmBtn) dcPmBtn.onclick = () => { if (dcHour24 < 12) { dcHour24 += 12; dcSyncUI(); } };
     if (dcAddTimeBtn) dcAddTimeBtn.onclick = () => {
+      const pat = document.getElementById('med-sched-pattern').value;
+      if (pat !== 'multiple_daily' && pat !== 'weekdays') {
+        API.showToast('Switch Schedule Pattern to "Multiple times per day" to add more times.', 'info');
+        return;
+      }
       const nextH = (dcHour24 + 4) % 24;
-      dcHour24 = nextH;
-      dcTimes.push(dcFormat24(dcHour24, dcMin));
-      document.getElementById('med-sched-pattern').value = 'multiple_daily';
-      dcSyncUI();
+      dcTimes.push(dcFormat24(nextH, dcMin));
+      dcSelectIndex(dcTimes.length - 1);
     };
 
-    document.getElementById('med-sched-pattern').onchange = updateWizardLiveSchedule;
+    document.getElementById('med-sched-pattern').onchange = () => {
+      const pat = document.getElementById('med-sched-pattern').value;
+      if (pat === 'once_daily' || pat === 'interval_hours') {
+        dcTimes = [dcTimes[0] || '08:00'];
+        dcSelectIndex(0);
+      } else if (pat === 'multiple_daily' && dcTimes.length < 2) {
+        dcTimes = [dcTimes[0] || '08:00', '20:00'];
+        dcSelectIndex(1);
+      } else {
+        dcSyncUI();
+      }
+    };
+    const intSel = document.getElementById('med-interval-hours');
+    if (intSel) intSel.onchange = updateWizardLiveSchedule;
+
+    document.querySelectorAll('#med-weekday-pills .weekday-pill').forEach((btn) => {
+      btn.onclick = () => {
+        btn.classList.toggle('active');
+        if (getSelectedWeekdays().length === 0) {
+          btn.classList.add('active');
+          API.showToast('Please keep at least one weekday selected.', 'info');
+        }
+        updateWizardLiveSchedule();
+      };
+    });
+
     document.querySelectorAll('.med-time-preset').forEach((b) => {
       b.onclick = () => {
         const list = b.dataset.times.split(',');
-        document.getElementById('med-sched-pattern').value = list.length > 1 ? 'multiple_daily' : 'once_daily';
+        const curPat = document.getElementById('med-sched-pattern').value;
+        if (list.length > 1 && curPat !== 'weekdays') {
+          document.getElementById('med-sched-pattern').value = 'multiple_daily';
+        } else if (list.length === 1 && curPat !== 'weekdays' && curPat !== 'interval_hours') {
+          document.getElementById('med-sched-pattern').value = 'once_daily';
+        }
         dcLoadTimes(list);
       };
     });
@@ -727,8 +813,9 @@
       b.onclick = () => {
         const addMin = parseInt(b.dataset.addMin, 10) || 1;
         const d = new Date(Date.now() + addMin * 60000);
-        document.getElementById('med-sched-pattern').value = 'once_daily';
-        dcLoadTimes([dcFormat24(d.getHours(), d.getMinutes())]);
+        dcHour24 = d.getHours();
+        dcMin = d.getMinutes();
+        dcSyncUI();
       };
     });
     dcSyncUI();
@@ -800,22 +887,37 @@
           // Create schedule automatically if configured in Step 2
           const schedPat = document.getElementById('med-sched-pattern').value;
           if (savedMed && savedMed.id && schedPat !== 'none') {
-            const times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
-            await API.post('/schedules', {
+            let times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
+            if (schedPat === 'once_daily' && times.length > 1) times = [times[0]];
+            const schedBody = {
               medication_id: savedMed.id,
               repeat_pattern: schedPat,
               scheduled_times: times,
               start_date: document.getElementById('med-sched-start').value || new Date().toISOString().slice(0, 10),
               reminder_enabled: true
-            });
+            };
+            if (schedPat === 'weekdays') {
+              const wk = getSelectedWeekdays();
+              schedBody.selected_weekdays = wk.length ? wk : [1, 2, 3, 4, 5];
+            }
+            if (schedPat === 'interval_hours') {
+              schedBody.interval_hours = parseInt(document.getElementById('med-interval-hours').value, 10) || 8;
+            }
+            await API.post('/schedules', schedBody);
           }
         }
         API.showToast(id ? 'Medication updated.' : 'Medication added successfully. Your reminder schedule is ready.', 'success');
       } catch (err) {
         if (err.isOffline && !id) {
           const schedPat = document.getElementById('med-sched-pattern').value;
-          const times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
-          const offlinePayload = Object.assign({}, payload, { schedule_time: times[0] || '' });
+          let times = schedPat === 'prn' ? [] : document.getElementById('med-sched-times').value.split(',').map((t) => t.trim()).filter(Boolean);
+          if (schedPat === 'once_daily' && times.length > 1) times = [times[0]];
+          const offlinePayload = Object.assign({}, payload, {
+            schedule_time: times.join(','),
+            repeat_pattern: schedPat,
+            selected_weekdays: schedPat === 'weekdays' ? getSelectedWeekdays() : null,
+            interval_hours: schedPat === 'interval_hours' ? (parseInt(document.getElementById('med-interval-hours').value, 10) || 8) : null
+          });
           await DB.enqueueSync('medication', 'create', offlinePayload);
           const existingMeds = await DB.getAll('medications');
           existingMeds.unshift(Object.assign({ id: 'offline-' + Date.now(), patient_name: 'Offline' }, offlinePayload));

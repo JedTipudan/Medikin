@@ -148,7 +148,9 @@ class MediKinDatabaseHelper(context: Context) :
         scheduleTime: String,
         initialStock: Double,
         reminderMode: String = "normal",
-        accountEmail: String = "local"
+        accountEmail: String = "local",
+        repeatPattern: String = "once_daily",
+        selectedWeekdays: List<Int> = emptyList()
     ): Long {
         val db = writableDatabase
         val safeMode = if (reminderMode == "persistent_alarm") "persistent_alarm" else "normal"
@@ -181,6 +183,12 @@ class MediKinDatabaseHelper(context: Context) :
             put("prescribed_dosage", dosage)
             put("unit", unit.ifBlank { "tablet" })
             put("schedule_time", safeTime)
+            put("repeat_pattern", repeatPattern)
+            if (repeatPattern == "weekdays" && selectedWeekdays.isNotEmpty()) {
+                val arr = org.json.JSONArray()
+                selectedWeekdays.forEach { arr.put(it) }
+                put("selected_weekdays", arr)
+            }
             put("initial_quantity", initialStock)
             put("reminder_mode", safeMode)
         }

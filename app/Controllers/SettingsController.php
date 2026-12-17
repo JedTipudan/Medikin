@@ -247,19 +247,40 @@ final class SettingsController
                         ]);
                     }
 
-                    // Also create the daily schedule + 30-day occurrences so Web Today/Calendar/Schedules stay 100% accurate
-                    $schedTime = trim((string)($data['schedule_time'] ?? ''));
-                    if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $schedTime)) {
+                    // Also create the schedule + 30-day occurrences (supports multiple times & weekdays from Mobile/Web offline)
+                    $rawSchedTimes = trim((string)($data['schedule_time'] ?? ''));
+                    $validTimes = [];
+                    foreach (explode(',', $rawSchedTimes) as $part) {
+                        $t = trim($part);
+                        if (preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t)) {
+                            $validTimes[] = $t;
+                        }
+                    }
+                    $validTimes = array_values(array_unique($validTimes));
+                    if (!empty($validTimes)) {
+                        $reqPattern = (string)($data['repeat_pattern'] ?? '');
+                        $pattern = in_array($reqPattern, ['once_daily', 'multiple_daily', 'weekdays', 'interval_hours', 'prn'], true)
+                            ? $reqPattern
+                            : (count($validTimes) > 1 ? 'multiple_daily' : 'once_daily');
+                        if ($pattern === 'once_daily' && count($validTimes) > 1) {
+                            $validTimes = [$validTimes[0]];
+                        }
+                        $selWeekdays = $data['selected_weekdays'] ?? null;
+                        if ($pattern === 'weekdays' && empty($selWeekdays)) {
+                            $selWeekdays = [1, 2, 3, 4, 5];
+                        }
                         $schedModel = new MedicationSchedule();
                         $sched = $schedModel->create($userId, [
-                            'patient_id'       => $resolvedPid,
-                            'medication_id'    => $entityId,
-                            'client_uuid'      => $opId . '-sched',
-                            'repeat_pattern'   => 'once_daily',
-                            'scheduled_times'  => [$schedTime],
-                            'start_date'       => date('Y-m-d'),
-                            'reminder_enabled' => 1,
-                            'is_active'        => 1,
+                            'patient_id'        => $resolvedPid,
+                            'medication_id'     => $entityId,
+                            'client_uuid'       => $opId . '-sched',
+                            'repeat_pattern'    => $pattern,
+                            'scheduled_times'   => $validTimes,
+                            'selected_weekdays' => $selWeekdays,
+                            'interval_hours'    => !empty($data['interval_hours']) ? (int)$data['interval_hours'] : null,
+                            'start_date'        => date('Y-m-d'),
+                            'reminder_enabled'  => 1,
+                            'is_active'         => 1,
                         ]);
                         if (!empty($sched['id'])) {
                             (new MedicationOccurrence())->generateForSchedule(

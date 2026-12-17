@@ -297,7 +297,12 @@ class ApiClient(context: Context) {
                     val mid = s.optInt("medication_id")
                     val times = s.optJSONArray("scheduled_times")
                     if (times != null && times.length() > 0 && !schedTimeByMedId.containsKey(mid)) {
-                        schedTimeByMedId[mid] = times.optString(0, "08:00").take(5)
+                        val list = mutableListOf<String>()
+                        for (ti in 0 until times.length()) {
+                            val t = times.optString(ti, "").take(5).trim()
+                            if (t.contains(":")) list.add(t)
+                        }
+                        if (list.isNotEmpty()) schedTimeByMedId[mid] = list.joinToString(",")
                     }
                 }
             }

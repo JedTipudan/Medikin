@@ -164,8 +164,10 @@ final class Helpers
         while ($currentDay <= $effectiveEnd) {
             $dayOfWeek = (int)$currentDay->format('w'); // 0=Sun..6=Sat
             $allowedDay = true;
-            if ($pattern === 'weekdays' && !empty($weekdays)) {
-                $allowedDay = in_array($dayOfWeek, array_map('intval', $weekdays), true);
+            if ($pattern === 'weekdays') {
+                // Default to Mon–Fri (1..5) if no specific weekdays were supplied so Calendar never marks all 7 days
+                $effectiveWeekdays = !empty($weekdays) ? array_map('intval', $weekdays) : [1, 2, 3, 4, 5];
+                $allowedDay = in_array($dayOfWeek, $effectiveWeekdays, true);
             }
 
             if ($allowedDay) {

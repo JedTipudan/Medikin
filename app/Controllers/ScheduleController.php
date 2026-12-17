@@ -51,6 +51,12 @@ final class ScheduleController
         if (($body['repeat_pattern'] ?? '') !== 'prn' && empty($body['scheduled_times'])) {
             $errors['scheduled_times'] = 'At least one scheduled time is required for non-PRN schedules.';
         }
+        if (($body['repeat_pattern'] ?? '') === 'once_daily' && is_array($body['scheduled_times'] ?? null) && count($body['scheduled_times']) > 1) {
+            $body['scheduled_times'] = [reset($body['scheduled_times'])];
+        }
+        if (($body['repeat_pattern'] ?? '') === 'weekdays' && empty($body['selected_weekdays'])) {
+            $body['selected_weekdays'] = [1, 2, 3, 4, 5];
+        }
         if (!empty($errors)) {
             Response::error('Validation failed.', 422, $errors);
         }

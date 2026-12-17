@@ -44,6 +44,9 @@ class AndroidNotificationAdapter(private val context: Context) {
         fun formatTime12h(raw: String): String {
             val trimmed = raw.trim()
             if (trimmed.isEmpty()) return ""
+            if (trimmed.contains(",")) {
+                return trimmed.split(",").map { formatTime12h(it) }.filter { it.isNotEmpty() }.joinToString(", ")
+            }
             val suffixTag = if (trimmed.contains("(Snoozed)")) " (Snoozed)" else ""
             val core = trimmed.substringBefore(" ").trim()
             val parts = core.split(":")
@@ -148,23 +151,27 @@ class AndroidNotificationAdapter(private val context: Context) {
         hhmm: String,
         reminderMode: String = "normal"
     ) {
-        val parts = hhmm.split(":")
-        val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
-        val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
-
+        val timeSlots = hhmm.split(",").map { it.trim() }.filter { it.contains(":") }
+        val slotsToSchedule = if (timeSlots.isEmpty()) listOf("08:00") else timeSlots
         val nowMs = System.currentTimeMillis()
-        val cal = Calendar.getInstance(PH_TIMEZONE).apply {
-            timeInMillis = nowMs
-            set(Calendar.HOUR_OF_DAY, hour)
-            set(Calendar.MINUTE, minute)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-            if (timeInMillis <= nowMs + 1_000L) {
-                add(Calendar.DAY_OF_YEAR, 1)
-            }
-        }
+        slotsToSchedule.forEachIndexed { idx, slot ->
+            val parts = slot.split(":")
+            val hour = parts.getOrNull(0)?.toIntOrNull() ?: 8
+            val minute = parts.getOrNull(1)?.toIntOrNull() ?: 0
 
-        scheduleAtMillis(requestCode, medicationName, patientName, hhmm, reminderMode, cal.timeInMillis)
+            val cal = Calendar.getInstance(PH_TIMEZONE).apply {
+                timeInMillis = nowMs
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= nowMs + 1_000L) {
+                    add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+            val slotReqCode = if (idx == 0) requestCode else (requestCode * 100 + idx)
+            scheduleAtMillis(slotReqCode, medicationName, patientName, slot, reminderMode, cal.timeInMillis)
+        }
     }
 
     fun scheduleSnoozeAlarm(
